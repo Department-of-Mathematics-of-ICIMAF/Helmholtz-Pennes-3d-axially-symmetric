@@ -38,7 +38,7 @@ for i = 1:n
         error('No existe: %s', fmat);
     end
 
-    S = load(fmat, 'params', 'XYQ');
+    S = load(fmat, 'params', 'last_max','XYQ');
     p = S.params;
     R  = p.r;
     a  = p.a;
