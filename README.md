@@ -65,7 +65,7 @@ Para una solución temporal de Pennes se debe seleccionar **un instante** median
 addpath(fullfile(pwd, 'utils'));
 j = 1; % Indice del instante que se desea evaluar.
 [h, vertical_up, vertical_down] = quarter_pressure_points( ...
-    z_f, [], alpha(j,:), space, geometry, 800, 1000);
+    z_f, [], alpha(j,:), space, geometry, 800, 1000, 2);
 quarter_points_pennes = [h; vertical_up; vertical_down];
 ```
 

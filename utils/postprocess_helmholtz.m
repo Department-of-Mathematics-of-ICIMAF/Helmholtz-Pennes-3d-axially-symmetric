@@ -98,7 +98,8 @@ save_figure(fig900, output_dir, 'focal_abs');
 % Primeros puntos cercanos al cuarto de la presion focal en tres direcciones.
 [horizontal, vertical_up, vertical_down] = ...
     quarter_pressure_points(z_f, preim, u, space, geometry, ...
-                            params.npoints_axis);
+                            params.npoints_axis,params.npoints_axis,...
+                            2);
 quarter_points = [horizontal; vertical_up; vertical_down];
 horizontal_semi_axis = abs(horizontal(1));
 vertical_semi_axis = mean(abs([vertical_up(2), vertical_down(2)]-z_f));

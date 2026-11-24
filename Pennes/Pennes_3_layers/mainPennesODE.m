@@ -15,16 +15,18 @@ function pennes_results = mainPennesODE(varargin)
 % -------------------------------------------------------------------------
 % SINTAXIS
 % -------------------------------------------------------------------------
-%   alpha = mainPennesODE()
-%   alpha = mainPennesODE(R)
-%   alpha = mainPennesODE(R, a)
-%   alpha = mainPennesODE(R, a, rl)
-%   alpha = mainPennesODE(R, a, rl, filenameQ)
-%   alpha = mainPennesODE(R, a, rl, filenameQ, tf)
-%   alpha = mainPennesODE(R, a, rl, filenameQ, tf, tstop)
-%   alpha = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir)
-%   alpha = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure)
-%   alpha = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure, theta)
+%   pennes_results = mainPennesODE()
+%   pennes_results = mainPennesODE(R)
+%   pennes_results = mainPennesODE(R, a)
+%   pennes_results = mainPennesODE(R, a, rl)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure, theta)
+%   pennes_results = mainPennesODE(..., quarter_points)
+%   pennes_results = mainPennesODE(..., quarter_points, last_max_helm)
 %
 % Todos los argumentos son opcionales. Si un argumento no se pasa (o se
 % pasa como []), se usa el valor por defecto o se solicita por teclado,
@@ -80,32 +82,39 @@ function pennes_results = mainPennesODE(varargin)
 %                circulo en las figuras 3D y 2D.
 %                Por defecto: theta = 3*pi/2.
 %
+%   quarter_points : (double, matriz N x 6)
+%                Puntos precalculados (usualmente por quarter_pressure_points)
+%                con el formato [rho, z, |campo|, patch, xi, eta].
+%                La funcion evalua la temperatura de Pennes en estos puntos
+%                en el instante t = tstop. Util para calcular los puntos
+%                del experimento H-P 3D (z_u, z_d, r_e).
+%                Por defecto: [] (no se evaluan puntos extra).
+%
+%   last_max_helm  : (double, vector)
+%                Vector de resultados del ultimo maximo local de Helmholtz.
+%                La primera componente (last_max_helm(1)) es la coordenada z
+%                donde la presion alcanza su maximo en el eje. La funcion
+%                evalua la temperatura de Pennes en el punto (0, z) en
+%                t = tstop.
+%                Por defecto: [] (no se evalua).
+%
 % -------------------------------------------------------------------------
 % PARAMETRO DE SALIDA
 % -------------------------------------------------------------------------
-%   alpha      : (double, matriz Nt x Ndof)
-%                Matriz de coeficientes de la aproximacion IgA de la
-%                temperatura en cada instante de tiempo devuelto por el
-%                solver de ODEs.
+%   pennes_results : (struct)
+%                Estructura con los resultados de la simulacion:
 %
-%                  - Filas    : Nt = length(tiempo), numero de instantes
-%                               de tiempo resueltos por ode23t.
-%                  - Columnas : Ndof = space.ndof, numero total de grados
-%                               de libertad del espacio spline multipatch.
-%
-%                El elemento alpha(j, i) es el coeficiente alpha_i(t_j) en
-%                la representacion
-%
-%                    Th(x,y,z,t_j) = sum_{i=1..Ndof} alpha(j,i) * Phi_i(x,y,z)
-%
-%                donde Phi_i son las B-splines del espacio approxspace.
-%                Las columnas correspondientes a grados de libertad de
-%                frontera de Dirichlet (drchlt_dofs) contienen el valor
-%                constante T_b = 35 (condicion de frontera).
-%
-%                Para evaluar la temperatura en un patch concreto se usa
-%                sp_eval(alpha(j, space.gnum{patch}), space.sp_patch{patch},
-%                        geometry(patch), pts)
+%                .alpha               : (Nt x Ndof) Coeficientes IgA de T.
+%                .tiempo              : (Nt x 1) Instantes de tiempo.
+%                .R, .a, .rl          : Parametros geometricos.
+%                .tf, .tstop, .theta  : Parametros de tiempo/rotacion.
+%                .ultimo_max_local    : (struct) Informacion del ultimo
+%                                       maximo local de T(z) y de la T en
+%                                       el z del maximo de Helmholtz.
+%                .T_quarter_helmholtz : (struct) Temperaturas en los
+%                                       quarter_points (si se pasaron).
+%                .filenameQ_loaded    : Ruta del fichero Q cargado.
+%                .outdir              : Carpeta de salida efectiva.
 %
 % -------------------------------------------------------------------------
 % OTROS DATOS INTERNOS RELEVANTES
@@ -120,19 +129,22 @@ function pennes_results = mainPennesODE(varargin)
 % EJEMPLO DE USO
 % -------------------------------------------------------------------------
 %   % Usar todos los valores por defecto (pide filenameQ, tf y tstop)
-%   alpha = mainPennesODE();
+%   res = mainPennesODE();
 %
 %   % Hasta tstop, salida por defecto outputs/a_<a>_rl_<rl>/, sin figuras
-%   alpha = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 30, 25);
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30);
 %
 %   % Especificando carpeta de salida, sin figuras
-%   alpha = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 30, 25, 'outputs/caso1');
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1');
 %
 %   % Con figuras y rotacion por defecto
-%   alpha = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 30, 25, 'outputs/caso1', 1);
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 1);
 %
-%   % Todo explicito
-%   alpha = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 30, 25, 'outputs/caso1', 1, pi/2);
+%   % Con quarter_points (experimento H-P 3D)
+%   res = mainPennesODE(0.2, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 0, 3*pi/2, qp);
+%
+%   % Todo explicito (incluyendo last_max_helm)
+%   res = mainPennesODE(0.2, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 0, 3*pi/2, qp, last_max);
 %
 % -------------------------------------------------------------------------
 % DEPENDENCIAS (deben estar en ./utils o en el path de MATLAB)
@@ -141,7 +153,7 @@ function pennes_results = mainPennesODE(varargin)
 %   ShoenbergparaPennes_lentecurva, k_dSmoothShoenbergPto,
 %   rho_dxc_dSmoothShoenbergPto, matricesIgAbasicas3D,
 %   select_drchlt_dofs, eval_q, eval_lado_derecho, sp_eval,
-%   plot_3D_cylinder_1
+%   plot_3D_cylinder_1, ultimo_maximo_local, eval_T_en_rhoz
 %
 % -------------------------------------------------------------------------
 
@@ -152,9 +164,11 @@ addpath(genpath('./utils'));
 % Orden esperado:
 %   args{1}=R, args{2}=a, args{3}=rl, args{4}=filenameQ,
 %   args{5}=tf, args{6}=tstop, args{7}=output_dir,
-%   args{8}=show_figure, args{9}=theta
+%   args{8}=show_figure, args{9}=theta,
+%   args{10}=quarter_points, args{11}=last_max_helm
 % -------------------------------------------------------------------------
-narginchk(0,9);
+
+narginchk(0,11);
 args  = varargin;
 nargs = numel(args);
 
@@ -212,6 +226,16 @@ end
 theta = 3*pi/2;
 if nargs > 8 && ~isempty(args{9})
     theta = args{9};
+end
+
+quarter_points = [];
+if nargs > 9 && ~isempty(args{10})
+    quarter_points = args{10};
+end
+
+last_max_helm = [];
+if nargs > 10 && ~isempty(args{11})
+    last_max_helm = args{11};
 end
 
 % Directorio efectivo de salida (se usa tanto para .mat como para figuras)
@@ -360,19 +384,120 @@ alpha(:, free_dofs) = alphaI0;
 alpha(:, drchlt_dofs) = T_b;
 
 % -------------------------------------------------------------------------
+% Ultimo maximo local del perfil T(z) en t = tstop
+% -------------------------------------------------------------------------
+npoints_prof = 2000;
+z_p     = linspace(0, 1, npoints_prof);
+ptsejez = {0, z_p};
+
+[~, j_tstop] = min(abs(tiempo - tstop));
+
+[T1, F1] = sp_eval(alpha(j_tstop,space.gnum{1}), space.sp_patch{1}, geometry(1), ptsejez);
+Z1 = squeeze(F1(2,:,:))';
+[T2, F2] = sp_eval(alpha(j_tstop,space.gnum{2}), space.sp_patch{2}, geometry(2), ptsejez);
+Z2 = squeeze(F2(2,:,:))';
+
+Zcat = [Z1(:); Z2(:)];
+Tcat = [T1(:); T2(:)];
+
+% Ordenar por Z y deduplicar la interfaz entre patches
+[Zcat, isort] = sort(Zcat);
+Tcat = Tcat(isort);
+tol_dedup = 1e-6 * max(Zcat);
+keep = [true; diff(Zcat) > tol_dedup];
+Zcat = Zcat(keep);
+Tcat = Tcat(keep);
+
+% --- (a) Ultimo maximo local (tu criterio original) ---
+idx_max = ultimo_maximo_local(Tcat);
+T_max_local = Tcat(idx_max);
+Z_max_local = Zcat(idx_max);
+
+% --- (c) T en el punto del maximo de Helmholtz ---
+T_en_last_max_helm = NaN;
+Z_last_max_helm    = NaN;
+if ~isempty(last_max_helm) && numel(last_max_helm) >= 1
+    Z_last_max_helm = last_max_helm(1);
+    [T_en_last_max_helm, ~] = eval_T_en_rhoz(alpha(j_tstop,:), space, geometry, 0, Z_last_max_helm);
+end
+
+ultimo_max_local = struct( ...
+    't_eval',              tiempo(j_tstop), ...
+    'Z_max_local',         Z_max_local, ...
+    'T_max_local',         T_max_local, ...
+    'Z_last_max_helmholtz', Z_last_max_helm, ...
+    'T_en_last_max_helmholtz', T_en_last_max_helm, ...
+    'Z_perfil',            Zcat, ...
+    'T_perfil',            Tcat);
+
+fprintf('\n[tstop=%.4g s]\n', tiempo(j_tstop));
+fprintf('  Ultimo max local   : T=%.4f en Z=%.4g\n', T_max_local, Z_max_local);
+if ~isnan(Z_last_max_helm)
+    fprintf('  En Z de last_max Helmholtz (Z=%.4g): T=%.4f\n', ...
+            Z_last_max_helm, T_en_last_max_helm);
+end
+
+% -------------------------------------------------------------------------
+% Temperatura en los quarter_points (evaluados en z = z_c, plano focal)
+% -------------------------------------------------------------------------
+T_quarter_helmholtz = [];
+if ~isempty(quarter_points)
+    nq = size(quarter_points,1);
+
+    T_quarter_helmholtz = struct( ...
+        'rho',          quarter_points(:,1), ...
+        'z',            quarter_points(:,2), ...
+        'T',            nan(nq,1), ...
+        'patch',        quarter_points(:,4), ...
+        'xi',           quarter_points(:,5), ...
+        'eta',          quarter_points(:,6));
+
+
+    for k = 1:nq
+        patchk = quarter_points(k,4);
+        xik    = quarter_points(k,5);
+        etak   = quarter_points(k,6);
+
+        if isnan(patchk) || patchk < 1 || patchk > space.npatch
+            warning('quarter_point %d: patch invalido (%g)', k, patchk);
+            continue;
+        end
+
+        T_quarter_helmholtz.T(k) = sp_eval(alpha(j_tstop, space.gnum{patchk}), ...
+                                 space.sp_patch{patchk}, ...
+                                 geometry(patchk), ...
+                                 {xik, etak});
+    end
+
+    fprintf('\nTemperaturas en quarter_points (t=tstop):\n');
+    fprintf('  %-4s %-10s %-10s %-6s %-10s\n', ...
+            'k','rho','z','patch','T_pennes');
+
+    for k = 1:nq
+        fprintf('  %-4d %-10.4g %-10.4g %-6d %-10.4f\n', ...
+                k, T_quarter_helmholtz.rho(k), T_quarter_helmholtz.z(k), ...
+                T_quarter_helmholtz.patch(k), ...
+                T_quarter_helmholtz.T(k));
+    end
+    
+end
+
+% -------------------------------------------------------------------------
 % Guardar resultados de Pennes
 % -------------------------------------------------------------------------
 pennes_results = struct();
-pennes_results.alpha            = alpha;
-pennes_results.tiempo           = tiempo;
-pennes_results.R                = R;
-pennes_results.a                = a;
-pennes_results.rl               = rl;
-pennes_results.tf               = tf;
-pennes_results.tstop            = tstop;
-pennes_results.theta            = theta;
-pennes_results.filenameQ_loaded = filename;
-pennes_results.outdir           = outdir_efectivo;
+pennes_results.alpha                = alpha;
+pennes_results.tiempo               = tiempo;
+pennes_results.R                    = R;
+pennes_results.a                    = a;
+pennes_results.rl                   = rl;
+pennes_results.tf                   = tf;
+pennes_results.tstop                = tstop;
+pennes_results.theta                = theta;
+pennes_results.ultimo_max_local     = ultimo_max_local;
+pennes_results.T_quarter_helmholtz  = T_quarter_helmholtz;
+pennes_results.filenameQ_loaded     = filename;
+pennes_results.outdir               = outdir_efectivo;
 
 save(fullfile(outdir_efectivo,'pennes_results.mat'), 'pennes_results');
 fprintf('Resultados Pennes guardados en: %s\n', ...

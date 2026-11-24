@@ -1,12 +1,16 @@
 function [horizontal, vertical_up, vertical_down] = ...
-    quarter_pressure_points(z_f, preim, u, space, geometry, npoints_axis, npoints_focal)
-%QUARTER_PRESSURE_POINTS Primeros puntos cercanos a |campo(0,z_f)|/4.
+    quarter_pressure_points(z_f, preim, u, space, geometry, npoints_axis, npoints_focal, divisor)
+%QUARTER_PRESSURE_POINTS Puntos cercanos a |campo(0,z_f)|/divisor.
 %   [HORIZONTAL, VERTICAL_UP, VERTICAL_DOWN] =
 %   QUARTER_PRESSURE_POINTS(Z_F, PREIM, U, SPACE, GEOMETRY, NPOINTS_AXIS,
-%   NPOINTS_FOCAL) evalua cualquier campo escalar IgA representado por un
-%   vector de coeficientes U, un espacio multiparche SPACE y GEOMETRY.
+%   NPOINTS_FOCAL, DIVISOR) evalua cualquier campo escalar IgA representado
+%   por un vector de coeficientes U, un espacio multiparche SPACE y GEOMETRY.
 %   El nombre se conserva por compatibilidad, pero la funcion no depende
 %   de Helmholtz ni de Pennes y no utiliza ninguna variable global.
+%
+%   DIVISOR es el factor por el cual se divide el valor absoluto del campo
+%   en el foco para definir el objetivo. Por defecto es 4 (cuarta parte).
+%   Para el experimento H-P 3D se debe usar DIVISOR = 2 (mitad del maximo).
 %
 %   PREIM puede ser [] o omitirse conceptualmente pasando []. En ese caso
 %   se calcula con PREIMAGEN_LINEA_FOCAL usando la GEOMETRY recibida. Esto
@@ -20,10 +24,11 @@ function [horizontal, vertical_up, vertical_down] = ...
 %
 %   En cada direccion se parte de (0,z_f) y se toma el primer par de
 %   muestras consecutivas cuyos valores absolutos encierran el valor focal
-%   absoluto dividido por 4. De esos dos extremos se devuelve el mas cercano
-%   al objetivo. La busqueda horizontal recorre PREIM hacia rho creciente;
-%   las verticales usan puntos parametricos (0,eta) y recorren z creciente
-%   o decreciente. NPOINTS_AXIS y NPOINTS_FOCAL son opcionales (1000).
+%   absoluto dividido por DIVISOR. De esos dos extremos se devuelve el mas
+%   cercano al objetivo. La busqueda horizontal recorre PREIM hacia rho
+%   creciente; las verticales usan puntos parametricos (0,eta) y recorren z
+%   creciente o decreciente. NPOINTS_AXIS y NPOINTS_FOCAL son opcionales
+%   (1000).
 %
 %   Cada salida es un vector fila con columnas:
 %       [rho, z, |campo|, numero_de_parche, xi, eta].
@@ -31,12 +36,24 @@ function [horizontal, vertical_up, vertical_down] = ...
 %   Ejemplo generico con una solucion temporal de Pennes:
 %       [h, vu, vd] = quarter_pressure_points( ...
 %           z_f, [], alpha(j,:), space, geometry, 800, 1000);
+%
+%   Para el experimento H-P 3D (mitad del maximo):
+%       [h, vu, vd] = quarter_pressure_points( ...
+%           z_f, [], u, space, geometry, 1000, 1000, 2);
 
     if nargin < 6 || isempty(npoints_axis)
         npoints_axis = 1000;
     end
     if nargin < 7 || isempty(npoints_focal)
         npoints_focal = 1000;
+    end
+    if nargin < 8 || isempty(divisor)
+        divisor = 4; % Valor por defecto para mantener compatibilidad
+    end
+    
+    if divisor <= 0
+        error('quarter_pressure_points:InvalidDivisor', ...
+              'El DIVISOR debe ser un numero estrictamente positivo.');
     end
     if npoints_axis < 2 || npoints_focal < 2
         error('quarter_pressure_points:InvalidSampling', ...
@@ -109,7 +126,7 @@ function [horizontal, vertical_up, vertical_down] = ...
         error('quarter_pressure_points:InvalidFocusValue', ...
               'El valor absoluto del campo en (0,z_f) debe ser positivo.');
     end
-    target = focal_abs_u/4;
+    target = focal_abs_u/divisor;
 
     % El foco es la primera muestra; despues se avanza hacia rho creciente.
     outward = find(h_rho > h_rho(focal_index) + axis_tol);
@@ -186,7 +203,8 @@ function [horizontal, vertical_up, vertical_down] = ...
     vertical_down = [v_rho(index), v_z(index), v_abs(index), ...
                      v_patch(index), v_xi(index), v_eta(index)];
 
-    fprintf('Puntos cercanos a |campo(0,z_f)|/4 (objetivo %.16e):\n', target);
+    fprintf('Puntos cercanos a |campo(0,z_f)|/%g (objetivo %.16e):\n', ...
+            divisor, target);
     fprintf('  Horizontal: rho=%.16e, z=%.16e, |campo|=%.16e\n', ...
             horizontal(1), horizontal(2), horizontal(3));
     fprintf('  Vertical superior: rho=%.16e, z=%.16e, |campo|=%.16e\n', ...
