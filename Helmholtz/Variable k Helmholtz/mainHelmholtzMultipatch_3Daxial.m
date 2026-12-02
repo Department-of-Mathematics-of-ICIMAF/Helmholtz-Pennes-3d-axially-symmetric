@@ -1,4 +1,4 @@
-function [last_max, preim, XYQ, quarter_points] = mainHelmholtzMultipatch_3Daxial(params, output_dir)
+function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = mainHelmholtzMultipatch_3Daxial(params, output_dir)
 %MAINHELMHOLTZMULTIPATCH_3DAXIAL Resuelve Helmholtz 3D axial con k variable.
 %   [LAST_MAX, PREIM, XYQ, QUARTER_POINTS] =
 %   MAINHELMHOLTZMULTIPATCH_3DAXIAL(PARAMS, OUTPUT_DIR) ejecuta el modelo
@@ -8,6 +8,11 @@ function [last_max, preim, XYQ, quarter_points] = mainHelmholtzMultipatch_3Daxia
 %   focal y XYQ la salida de evaluaQ: columnas [X, Y, Q]. QUARTER_POINTS
 %   contiene los puntos horizontal, vertical superior y vertical inferior
 %   cercanos a |u(0,z_f)|/4, con columnas [rho, z, |u|, parche, xi, eta].
+%
+%   NDOF_HELM es la dimension del espacio de aproximacion (grados de
+%   libertad, space.ndof). TIME_HELM es el tiempo de computo (s) del
+%   solver Helmholtz: ensamblaje de matrices IgA + solucion del sistema
+%   lineal + evaluacion de Q (radiationmatricesHelmholtz_3Daxial).
 
 required_fields = {'r', 'a', 'c', 'fr', 'zc', 'C', 'z1', 'z2', 'z3', ...
                    'alpha', 'Q', 'n1', 'm1', 'n3', 'tissue_n', 'tissue_m', ...
@@ -62,9 +67,14 @@ fprintf('Dimension del espacio: n1=%i, m1=%i, n3=%i\n', n1, m1, n3);
 fprintf('Cantidad de grados de libertad: %d\n', space.ndof);
 
 % Matrices IgA, solucion y evaluacion de Q.
+% Tiempo de computo del solver (ensamblaje + solucion lineal + Q).
+t_helm_start = tic;
 [u, XYQ] = radiationmatricesHelmholtz_3Daxial( ...
     geometry, space, msh, C, r, alpha, kfunR, kfun2, ...
     ccoef, alphacoef, rhocoef, knots, output_dir, params.q_npoints);
+Time_Helm = toc(t_helm_start);
+Ndof_Helm = space.ndof;
+fprintf('Tiempo de computo del solver Helmholtz: %e s\n', Time_Helm);
 
 % Postprocesamiento y salidas para la posterior integracion con Pennes.
 [last_max, preim, quarter_points] = ...

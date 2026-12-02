@@ -498,6 +498,8 @@ pennes_results.ultimo_max_local     = ultimo_max_local;
 pennes_results.T_quarter_helmholtz  = T_quarter_helmholtz;
 pennes_results.filenameQ_loaded     = filename;
 pennes_results.outdir               = outdir_efectivo;
+pennes_results.solver_time          = solver_time
+pennes_results.Ndof                 = Ndof
 
 save(fullfile(outdir_efectivo,'pennes_results.mat'), 'pennes_results');
 fprintf('Resultados Pennes guardados en: %s\n', ...
