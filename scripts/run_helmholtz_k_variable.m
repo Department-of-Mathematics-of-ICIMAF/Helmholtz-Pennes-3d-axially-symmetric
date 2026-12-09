@@ -5,7 +5,7 @@ function resumen_result = run_helmholtz_k_variable(input_file)
 %   cero mediante el mismo orquestador comun del experimento H-P 3D.
 %
 %   El estado running/done/failed se guarda por separado en
-%   outputs/estado_experimentos.mat. La tabla cientifica de 24 columnas se
+%   outputs/estado_experimentos.mat. La tabla cientifica de 25 columnas se
 %   conserva en outputs/resumen_result.mat.
 
     root_dir = fileparts(fileparts(mfilename('fullpath')));

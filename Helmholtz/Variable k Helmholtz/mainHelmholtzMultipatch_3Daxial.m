@@ -1,4 +1,4 @@
-function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = mainHelmholtzMultipatch_3Daxial(params, output_dir)
+function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm, MinMrJ] = mainHelmholtzMultipatch_3Daxial(params, output_dir)
 %MAINHELMHOLTZMULTIPATCH_3DAXIAL Resuelve Helmholtz 3D axial con k variable.
 %   [LAST_MAX, PREIM, XYQ, QUARTER_POINTS] =
 %   MAINHELMHOLTZMULTIPATCH_3DAXIAL(PARAMS, OUTPUT_DIR) ejecuta el modelo
@@ -13,6 +13,7 @@ function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = mainHelm
 %   libertad, space.ndof). TIME_HELM es el tiempo de computo (s) del
 %   solver Helmholtz: ensamblaje de matrices IgA + solucion del sistema
 %   lineal + evaluacion de Q (radiationmatricesHelmholtz_3Daxial).
+%   MINMRJ es el minimo Mean Ratio Jacobian entre los tres parches.
 
 required_fields = {'r', 'a', 'c', 'fr', 'zc', 'C', 'z1', 'z2', 'z3', ...
                    'alpha', 'Q', 'n1', 'm1', 'n3', 'tissue_n', 'tissue_m', ...
@@ -53,7 +54,7 @@ kfun2 = @(rho, z) ksmoothShoenbergPto(rho, z, fr, params.spline_order, ...
 % Parametrizacion multiparche del dominio.
 alpha = params.alpha;
 Q = params.Q;
-[geometry, boundaries, interfaces, boundary_interfaces] = ...
+[geometry, boundaries, interfaces, boundary_interfaces, MinMrJ] = ...
     ParametMultipatch_mediodominio(r, a, rl, alpha, Q, zc, output_dir);
 
 % Espacio spline de aproximacion.

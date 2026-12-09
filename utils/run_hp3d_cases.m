@@ -2,7 +2,7 @@ function resumen_result = run_hp3d_cases(case_defs)
 %RUN_HP3D_CASES Ejecuta Helmholtz y Pennes para uno o varios casos.
 %   Cada caso se calcula desde cero. El estado running/done/failed se
 %   guarda en outputs/estado_experimentos.mat y el resumen cientifico de
-%   24 columnas en outputs/resumen_result.mat. Un caso fallido se registra
+%   25 columnas en outputs/resumen_result.mat. Un caso fallido se registra
 %   y no impide continuar con los restantes.
 
     if ~iscell(case_defs) || isempty(case_defs)
@@ -24,7 +24,7 @@ function resumen_result = run_hp3d_cases(case_defs)
     nombres_resumen = { ...
         'R', 'a', 'rl', 'Ndof_Helm', 'Time_Helm', 'Z_max_Helm', 'abs_p_max', ...
         'z_up_Helm', 'abs_p_up', 'z_down_Helm', 'abs_p_down', ...
-        'rho_right_Helm', 'z_right_Helm', 'abs_p_right', ...
+        'rho_right_Helm', 'z_right_Helm', 'abs_p_right', 'MinMrJ', ...
         't_stop', 'tf', 'Ndof_Pen', 'Time_Pen', 'T_Z_max_Helm', ...
         'Z_max_Pen', 'T_max', 'T_up', 'T_down', 'T_right'};
     resumen_result = load_summary_table(resumen_file, nombres_resumen);
@@ -52,7 +52,7 @@ function resumen_result = run_hp3d_cases(case_defs)
                 case_index, 'variable');
             write_parameter_summary(output_dir, params, metadata, 'variable');
 
-            [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = ...
+            [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm, MinMrJ] = ...
                 run_helmholtz_stage(params, output_dir, helmholtz_dir, root_dir);
 
             params.quarter_points = quarter_points;
@@ -64,7 +64,7 @@ function resumen_result = run_hp3d_cases(case_defs)
 
             helmholtz_file = fullfile(output_dir, 'helmholtz_results.mat');
             save(helmholtz_file, 'last_max', 'preim', 'XYQ', ...
-                 'quarter_points', 'params', 'Ndof_Helm', 'Time_Helm');
+                 'quarter_points', 'params', 'Ndof_Helm', 'Time_Helm', 'MinMrJ');
 
             outdir_pennes = create_pennes_output_dir(pennes_dir, a, rl);
             pennes_results = run_pennes_stage( ...
@@ -81,7 +81,7 @@ function resumen_result = run_hp3d_cases(case_defs)
 
             fila_resumen = make_summary_row( ...
                 R, a, rl, last_max, quarter_points, Ndof_Helm, Time_Helm, ...
-                pennes_results);
+                MinMrJ, pennes_results);
             resumen_result = upsert_keyed_row(resumen_result, fila_resumen);
             save(resumen_file, 'resumen_result');
 
@@ -96,7 +96,7 @@ function resumen_result = run_hp3d_cases(case_defs)
     end
 end
 
-function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = ...
+function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm, MinMrJ] = ...
     run_helmholtz_stage(params, output_dir, helmholtz_dir, root_dir)
 % Ejecuta Helmholtz con un path aislado del resto de las etapas.
     original_path = path;
@@ -107,7 +107,7 @@ function [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = ...
           radiationmatricesHelmholtz_3Daxial ParametMultipatch_mediodominio ...
           ultimo_maximo_local preimagen_linea_focal quarter_pressure_points;
 
-    [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm] = ...
+    [last_max, preim, XYQ, quarter_points, Ndof_Helm, Time_Helm, MinMrJ] = ...
         mainHelmholtzMultipatch_3Daxial(params, output_dir);
 end
 
@@ -158,25 +158,41 @@ function output_dir = create_pennes_output_dir(pennes_dir, a, rl)
 end
 
 function resumen_result = load_summary_table(resumen_file, nombres_resumen)
-% Carga el resumen existente o crea una tabla con sus 24 encabezados.
+% Carga el resumen y remapea sus columnas por encabezado.
+%   Una tabla de 24 columnas se migra a 25 sin perder datos; MinMrJ queda
+%   como NaN en las corridas anteriores, donde todavia no se almacenaba.
     ncols = numel(nombres_resumen);
-    if exist(resumen_file, 'file') == 2
-        S = load(resumen_file);
-        if isfield(S, 'resumen_result') && iscell(S.resumen_result) ...
-                && size(S.resumen_result, 2) == ncols
-            resumen_result = S.resumen_result;
-        else
-            resumen_result = cell(1, ncols);
-        end
-    else
-        resumen_result = cell(1, ncols);
-    end
+    resumen_result = cell(1, ncols);
     resumen_result(1,:) = nombres_resumen;
+    if exist(resumen_file, 'file') ~= 2
+        return
+    end
+
+    S = load(resumen_file);
+    if ~isfield(S, 'resumen_result') || ~iscell(S.resumen_result) ...
+            || isempty(S.resumen_result)
+        return
+    end
+    old_table = S.resumen_result;
+    old_headers = old_table(1,:);
+    nrows = size(old_table, 1);
+    resumen_result = cell(nrows, ncols);
+    resumen_result(1,:) = nombres_resumen;
+    if nrows >= 2
+        resumen_result(2:end,:) = repmat({NaN}, nrows-1, ncols);
+    end
+
+    for col = 1:ncols
+        old_col = find(strcmp(old_headers, nombres_resumen{col}), 1, 'first');
+        if ~isempty(old_col)
+            resumen_result(2:end,col) = old_table(2:end,old_col);
+        end
+    end
 end
 
 function fila = make_summary_row( ...
-    R, a, rl, last_max, quarter_points, Ndof_Helm, Time_Helm, pennes_results)
-% Construye una fila con el mismo orden de 24 columnas ya existente.
+    R, a, rl, last_max, quarter_points, Ndof_Helm, Time_Helm, MinMrJ, pennes_results)
+% Construye una fila con el mismo orden de 25 columnas ya existente.
     Z_max_Helm = last_max(1);
     abs_p_max = last_max(2);
     z_up_Helm = quarter_points(2,2);
@@ -202,7 +218,7 @@ function fila = make_summary_row( ...
 
     fila = {R, a, rl, Ndof_Helm, Time_Helm, Z_max_Helm, abs_p_max, ...
             z_up_Helm, abs_p_up, z_down_Helm, abs_p_down, ...
-            rho_right_Helm, z_right_Helm, abs_p_right, ...
+            rho_right_Helm, z_right_Helm, abs_p_right, MinMrJ, ...
             t_stop, tf, Ndof_Pen, Time_Pen, T_Z_max_Helm, ...
             Z_max_Pen, T_max, T_up, T_down, T_right};
 end

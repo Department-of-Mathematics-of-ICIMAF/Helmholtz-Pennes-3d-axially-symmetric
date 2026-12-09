@@ -1,4 +1,4 @@
-function[geometry,boundaries,interfaces,boundary_interfaces]=ParametMultipatch_mediodominio(r,a,rl,alpha,Q,zc,output_dir)
+function [geometry,boundaries,interfaces,boundary_interfaces,MinMrJ]=ParametMultipatch_mediodominio(r,a,rl,alpha,Q,zc,output_dir)
 if nargin < 7 || isempty(output_dir)
     output_dir = pwd;
 end
