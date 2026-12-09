@@ -1,6 +1,6 @@
 function rhoxy = rhosmoothShoenbergPto(x, y, ksp, knots, rhocoef)
 %RHOSMOOTHSHOENBERGPTO Evalua la aproximacion spline de la densidad.
-%   RHOXY = RHOSMOOTHSHOENBERGPTO(X, Y, KSP, KNOTS, RHOCOEFF) evalua
+%   RHOXY = RHOSMOOTHSHOENBERGPTO(X, Y, KSP, KNOTS, RHOCOEF) evalua
 %   rho_s(y) = sum_i rhocoef_i*B_i^ksp(y) en cada par (X(i,j),Y(i,j)).
 %   La densidad no depende de X; X solo determina, junto con Y, el tamanio
 %   de la matriz de salida. KSP es el orden de los B-splines.
