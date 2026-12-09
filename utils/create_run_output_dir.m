@@ -15,7 +15,13 @@ function output_dir = create_run_output_dir(base_output_dir, params, metadata, r
         label = 'corrida';
     end
 
-    folder_name = sprintf('%03d_%s_n%d', run_index, label, params.n1);
+    if isfield(params, 'rl') && ~isempty(params.rl)
+        rl = params.rl;
+    else
+        rl = sqrt(params.zc^2 + params.a^2);
+    end
+    folder_name = sprintf('%03d_%s_rl_%.12g_a_%.12g_n%d', ...
+                          run_index, label, rl, params.a, params.n1);
     output_dir = fullfile(base_output_dir, folder_name);
     suffix = 2;
     while exist(output_dir, 'dir')
