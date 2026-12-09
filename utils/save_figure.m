@@ -7,7 +7,7 @@ function save_figure(fig, output_dir, base_name)
         mkdir(output_dir);
     end
 
-    saveas(fig, fullfile(output_dir, [base_name, '.fig']));
+    %saveas(fig, fullfile(output_dir, [base_name, '.fig']));
     print(fig, fullfile(output_dir, [base_name, '.png']), '-dpng', '-r150');
     close(fig);
 end
