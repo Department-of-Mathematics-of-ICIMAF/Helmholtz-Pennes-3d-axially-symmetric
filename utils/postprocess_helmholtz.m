@@ -163,7 +163,7 @@ camlight('left');   % Ahora camlight act?a sobre el eje actual
 lighting(ax, 'gouraud');
 material(ax, 'dull');
 colorbar(ax);
-save_figure(fig_surface, output_dir, 'solution_revolution');
+%save_figure(fig_surface, output_dir, 'solution_revolution');
 end
 
 function [fig, ax] = solution_2d_figure(rho_data, z_data, sol_data, ...
