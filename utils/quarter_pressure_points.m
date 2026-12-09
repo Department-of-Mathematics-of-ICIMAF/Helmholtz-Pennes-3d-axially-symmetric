@@ -215,6 +215,7 @@ end
 
 function selected = first_bracket(values, target, direction)
 %FIRST_BRACKET Primer par consecutivo que encierra target; extremo mas cerca.
+% TODO: Interpolar el cruce dentro del par de muestras para refinar z_u, z_d y r_e.
     for k = 1:numel(values)-1
         first_distance = values(k)-target;
         second_distance = values(k+1)-target;
