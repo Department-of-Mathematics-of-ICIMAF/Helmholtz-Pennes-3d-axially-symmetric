@@ -64,15 +64,19 @@ fig23 = figure(23); clf(fig23); hold on
 surf(MFX,MFY,C,COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
 ax.FontSize=16;
-
-ax.XLim = [0 0.1400];
-view(2)
+view(ax,2)
+axis(ax,'equal');
+ax.XLim = [0 r];
+ax.YLim = [zmin r];
 
 fig25 = figure(25); clf(fig25); grid on, hold on 
 surf(MFX,MFY,abs(K),COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
-ax.XLim = [0 0.1400];
 ax.FontSize=16;
+view(ax,2)
+axis(ax,'equal');
+ax.XLim = [0 r];
+ax.YLim = [zmin r];
 
 save_figure(fig23, output_dir, 'tissue_speed');
 save_figure(fig25, output_dir, 'tissue_wave_number');
