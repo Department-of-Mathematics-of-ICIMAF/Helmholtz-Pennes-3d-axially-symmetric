@@ -1,9 +1,14 @@
-function [u, XYQ] = radiationmatricesHelmholtz_3Daxial(geometry, space, msh, C, r, alpha, KfunR, Kfun2, ccoef, alphacoef, rhocoef, knots, output_dir, q_npoints)
+function [u, XYQ] = radiationmatricesHelmholtz_3Daxial( ...
+    geometry, space, msh, C, r, alpha, KfunR, Kfun2, ...
+    ccoef, alphacoef, rhocoef, knots, output_dir, q_npoints, spline_order)
 if nargin < 13 || isempty(output_dir)
     output_dir = pwd;
 end
 if nargin < 14 || isempty(q_npoints)
     q_npoints = 250;
+end
+if nargin < 15 || isempty(spline_order)
+    spline_order = numel(knots) - numel(rhocoef);
 end
 % Esta funcion calcula las matrices de masa y rigidez para el problema de 
 % Helmholtz en un dominio 3D con simetria axial. Ademas calcula la matriz
@@ -20,6 +25,7 @@ end
 % alpha- algulo que define la parametrizacion. En particular (r*cos(alpha),r*sin(alpha))
 %        es el punto sobre la frontera que divide el segmento de arco de
 %        circulo del parche y del parche 3
+% spline_order - orden de los B-splines usados para aproximar la densidad
 % Salida
 % u-coeficientes en la base B-spline (multipatch y producto tensorial bicubica)
 % de la solucion aproximada de la ecuacion de Helmholtz.
@@ -45,13 +51,17 @@ end
 fprintf('----------------------------------------------------------------\n')
 fprintf('Calculando las matrices IgA \n')
 tic
+% Peso axisimetrico con densidad variable: r/rho_s(z).
+rho_smooth = @(radial_coord, z) rhosmoothShoenbergPto( ...
+    radial_coord, z, spline_order, knots, rhocoef);
+frho = @(radial_coord, z) radial_coord ./ rho_smooth(radial_coord, z);
+
 % Calculo de la matriz de rigidez de orden Ndof x Ndof. Se almacena de forma sparse
-frho = @(rho,z) rho;
 stiff_mat = op_gradu_gradv_mp (space, space, msh, frho);
 
 
 % Calculo de la matriz de masa de orden Ndof x Ndof. Se almacena de forma sparse
-k2frho = @(rho,z) Kfun2(rho,z).*rho;
+k2frho = @(radial_coord, z) Kfun2(radial_coord, z).*frho(radial_coord, z);
 mass_mat = op_u_v_mp (space,space, msh, k2frho);
 
 % Matriz del sist. lineal antes de considerar las condiciones de frontera 
@@ -84,8 +94,8 @@ dofs_robin5 = space.boundary.dofs(space.boundary.gnum{5}); % Indices de las func
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
                                                            
-% Matrices de masa en fronteras de Robin 
-frhoR = @(rho,z) KfunR(rho,z).*rho;
+% Matrices de masa en fronteras de Robin, tambien con peso r/rho_s(z).
+frhoR = @(radial_coord, z) KfunR(radial_coord, z).*frho(radial_coord, z);
 %robin4_mat = op_u_v_tp (space.boundary.sp_patch{4}, space.boundary.sp_patch{4}, msh.boundary.msh_patch{4},frho);
 % El resultado anterior es el mismo que el siguiente
  robin4_mat= op_u_v_tp(space.sp_patch{2}.boundary(4), space.sp_patch{2}.boundary(4), msh.msh_patch{2}.boundary(4),frhoR);
@@ -124,4 +134,3 @@ XYQ = evaluaQ(knots, ccoef, alphacoef, rhocoef, u, space, geometry, ...
 save(fullfile(output_dir, 'Q_values.mat'), 'XYQ');
 
 % Q queda guardado automaticamente en la carpeta de esta corrida.
-
