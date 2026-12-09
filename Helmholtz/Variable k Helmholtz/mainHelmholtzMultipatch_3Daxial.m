@@ -71,7 +71,8 @@ fprintf('Cantidad de grados de libertad: %d\n', space.ndof);
 t_helm_start = tic;
 [u, XYQ] = radiationmatricesHelmholtz_3Daxial( ...
     geometry, space, msh, C, r, alpha, kfunR, kfun2, ...
-    ccoef, alphacoef, rhocoef, knots, output_dir, params.q_npoints);
+    ccoef, alphacoef, rhocoef, knots, output_dir, params.q_npoints, ...
+    params.spline_order);
 Time_Helm = toc(t_helm_start);
 Ndof_Helm = space.ndof;
 fprintf('Tiempo de computo del solver Helmholtz: %e s\n', Time_Helm);
