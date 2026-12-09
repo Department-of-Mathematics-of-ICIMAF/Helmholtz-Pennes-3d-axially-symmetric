@@ -268,8 +268,8 @@ zmin = z_c - rl;
 % -------------------------------------------------------------------------
 fprintf('------------------------------------------------------------------\n')
 
-% n1 = 50;
-n1 = 10;
+n1 = 50;
+%n1 = 10;
 m1=3*n1; n3=4*n1;
 
 [space,msh]=approxspace_multipatch(geometry,boundaries,interfaces,boundary_interfaces,n1,m1,n3);
