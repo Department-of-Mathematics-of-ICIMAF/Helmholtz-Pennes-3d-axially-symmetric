@@ -1,7 +1,8 @@
 function [last_max, preim, quarter_points] = postprocess_helmholtz(u, space, geometry, params, output_dir)
 %POSTPROCESS_HELMHOLTZ Postprocesa la solucion y guarda todas las figuras.
 %   QUARTER_POINTS contiene, por filas, los puntos horizontal, vertical
-%   superior y vertical inferior cercanos a |u(0,z_f)|/4. Sus columnas son
+%   superior y vertical inferior cercanos al valor focal dividido por
+%   PRESSURE_DIVISOR. Sus columnas son
 %   [rho, z, |u|, numero_de_parche, xi, eta].
 
 fprintf('Postprocesamiento grafico\n')
@@ -95,11 +96,12 @@ save_figure(fig700, output_dir, 'focal_real');
 save_figure(fig800, output_dir, 'focal_imag');
 save_figure(fig900, output_dir, 'focal_abs');
 
-% Primeros puntos cercanos al cuarto de la presion focal en tres direcciones.
+% Primeros puntos cercanos a la fraccion de presion focal seleccionada.
+pressure_divisor = 2;
 [horizontal, vertical_up, vertical_down] = ...
     quarter_pressure_points(z_f, preim, u, space, geometry, ...
                             params.npoints_axis,params.npoints_axis,...
-                            2);
+                            pressure_divisor);
 quarter_points = [horizontal; vertical_up; vertical_down];
 horizontal_semi_axis = abs(horizontal(1));
 vertical_semi_axis = mean(abs([vertical_up(2), vertical_down(2)]-z_f));
@@ -131,18 +133,27 @@ fig_2d = solution_2d_figure(rho_data, z_data, sol_data, global_clim, ...
     'Valor absoluto de la solucion de Helmholtz en 2D');
 save_figure(fig_2d, output_dir, 'solution_2d');
 
+fraction_label = sprintf('|u(0,z_f)|/%g', pressure_divisor);
 [fig_ellipse, ax_ellipse] = solution_2d_figure(rho_data, z_data, sol_data, ...
-    global_clim, 'Solucion 2D y semi-elipse a |u(0,z_f)|/4');
+    global_clim, ['Solucion 2D y semi-elipse a ', fraction_label]);
 hold(ax_ellipse, 'on');
 theta = linspace(-pi/2, pi/2, 400);
 ellipse_rho = horizontal_semi_axis*cos(theta);
 ellipse_z = z_f + vertical_semi_axis*sin(theta);
-ellipse_handle = plot(ax_ellipse, ellipse_rho, ellipse_z, 'm-', ...
-                      'LineWidth', 2);
-points_handle = plot(ax_ellipse, quarter_points(:,1), quarter_points(:,2), ...
+
+% Las superficies usan |u| como ZData. Dibujar los overlays por encima del
+% maximo evita que queden ocultos al usar una vista 2D.
+z_overlay = global_clim(2) + 1e-6*max(1, abs(global_clim(2)));
+ellipse_handle = plot3(ax_ellipse, ellipse_rho, ellipse_z, ...
+                      z_overlay*ones(size(ellipse_rho)), ...
+                      'm-', 'LineWidth', 2);
+points_handle = plot3(ax_ellipse, ...
+                     quarter_points(:,1), quarter_points(:,2), ...
+                     z_overlay*ones(size(quarter_points,1),1), ...
                      'ro', 'MarkerSize', 9, 'LineWidth', 2);
 legend(ax_ellipse, [ellipse_handle, points_handle], ...
-       {'Semi-elipse', 'Puntos cercanos a |u_f|/4'}, 'Location', 'best');
+       {'Semi-elipse', sprintf('Puntos cercanos a |u_f|/%g', pressure_divisor)}, ...
+       'Location', 'best');
 save_figure(fig_ellipse, output_dir, 'solution_2d_quarter_ellipse');
 
 fig_surface = figure();
