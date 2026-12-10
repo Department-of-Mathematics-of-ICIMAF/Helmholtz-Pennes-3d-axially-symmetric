@@ -8,6 +8,8 @@ end
 % definido por 1/4 de circulo de radio r al cual se le agrega el sector de circulo
 % que define la lente. 
 
+figure_visibility = get(0, 'DefaultFigureVisible');
+
 r2=norm(Q);
 line_right1 = abline([a, 0],Q);
 line_right2 = abline(Q,[r*cos(alpha), r*sin(alpha)]);
@@ -30,7 +32,7 @@ arc_right = nrbcirc(r,[0 0],0,alpha);
 
 arc_bottom = nrbcirc(rl,[0 zc],3*pi/2,3*pi/2+atan(a/zc));
 
-figure(10), clf
+figure(10, 'Visible', figure_visibility), clf
  nrbctrlplot(line_right1), hold on
  nrbctrlplot(line_right2), hold on
  nrbctrlplot(line_right3), hold on
@@ -55,7 +57,7 @@ curve_bb = arc_bottom;
 %Patch
 Fmap_b = nrbcoons(curve_bb,curve_bt,curve_bl,curve_br);
 %geometry_b = geo_load (Fmap_b);
-figure(2), clf, hold on
+figure(2, 'Visible', figure_visibility), clf, hold on
 nrbctrlplot(Fmap_b)
 % Calculos para graficar el Jacobiano del mapeo
 [ders, ders2] = nrbderiv (Fmap_b);
@@ -79,7 +81,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-figure(5),clf, hold on, grid on, view(2)
+figure(5, 'Visible', figure_visibility),clf, hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')
@@ -96,7 +98,7 @@ curve_tb = arc_middle;
 Fmap_t = nrbcoons(curve_tb,curve_tt,curve_tl,curve_tr);
 %geometry_t = geo_load (Fmap_t);
 
-figure(2), hold on
+figure(2, 'Visible', figure_visibility), hold on
 nrbctrlplot(Fmap_t)
 % Calculos para graficar el Jacobiano del mapeo
 [ders, ders2] = nrbderiv (Fmap_t);
@@ -120,7 +122,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-figure(5),hold on, grid on, view(2)
+figure(5, 'Visible', figure_visibility),hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')
@@ -140,7 +142,7 @@ curve_rb = line_right3;
 Fmap_r = nrbcoons(curve_rb,curve_rt,curve_rl,curve_rr);
 %geometry_r = geo_load (Fmap_r);
 
-figure(2), hold on
+figure(2, 'Visible', figure_visibility), hold on
 nrbctrlplot(Fmap_r)
 ax=gca;
 ax.FontSize=14;
@@ -166,7 +168,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-figure(5),hold on, grid on, view(2)
+figure(5, 'Visible', figure_visibility),hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')

@@ -9,6 +9,8 @@ alphag=5.58; %fat
 alphap=24; %skin
 alpham=12.7; %muscle
 
+figure_visibility = get(0, 'DefaultFigureVisible');
+
 XF=linspace(-r,r,m);
 YF=linspace(zmin,r,n);
 
@@ -24,12 +26,12 @@ for i=1:n
   if YF(i)<= y1
       C(i,1:m)=cp;
       A(i,1:m)=alphap;
-  elseif YF(i)>y1 && YF(i)<= y2
+  elseif YF(i)>y1 && YF(i)<=y2
       C(i,1:m)=cg;
       A(i,1:m)=alphag;
   else   
      C(i,1:m)=cm;  
-     A(i,1:m)=alpham;
+     A(i,1:m)=alpham;  
   end
  end
 
@@ -51,15 +53,15 @@ for ii=1:npt1
              COLOR(ii,jj,1)=1; COLOR(ii,jj,2)=0.22; COLOR(ii,jj,3)=0.22; 
            end  
            if MFX(ii,jj)^2+MFY(ii,jj)^2 > r^2
-            COLOR(ii,jj,1)=1; COLOR(ii,jj,2)=1; COLOR(ii,jj,3)=1; 
+             COLOR(ii,jj,1)=1; COLOR(ii,jj,2)=1; COLOR(ii,jj,3)=1;  
            end
            if MFY(ii,jj) < 0 && MFX(ii,jj)^2+(MFY(ii,jj)-(zmin + rl))^2 > rl^2
-               COLOR(ii,jj,1)=1; COLOR(ii,jj,2)=1; COLOR(ii,jj,3)=1; 
+               COLOR(ii,jj,1)=1; COLOR(ii,jj,2)=1; COLOR(ii,jj,3)=1;  
            end
        end
     end
 end
-fig23 = figure(23); clf(fig23); hold on 
+fig23 = figure(23, 'Visible', figure_visibility); clf(fig23); hold on 
 %mesh(MFX,MFY,C,COLOR)
 surf(MFX,MFY,C,COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
@@ -69,7 +71,7 @@ axis(ax,'equal');
 ax.XLim = [0 r];
 ax.YLim = [zmin r];
 
-fig25 = figure(25); clf(fig25); grid on, hold on 
+fig25 = figure(25, 'Visible', figure_visibility); clf(fig25); grid on, hold on 
 surf(MFX,MFY,abs(K),COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
 ax.FontSize=16;
