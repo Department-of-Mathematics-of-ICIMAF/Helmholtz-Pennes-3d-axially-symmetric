@@ -1,79 +1,93 @@
+function pennes_results = mainPennesODE(varargin)
+% MainPennesODE
+% Octubre 2026
+%
 % Programa para resolver la ecuacion de Pennes en un tejido de 3 capas.
 %
 % rho_d(x,y,z) c_d(x,y,z) (dT/dt) - k_d(x,y,z) Delta T = Q_e(x,y,z,t)
-% (x,y,z) en Omega, t en [0,t_f]
+% (x,y,z) en Omega, x,y,z in [0,t_f]
 % Q_e(x,y,z,t) = Q(x,y,z) I_s(t)
 % Q(x,y,z) = mu_d(x,y,z) |u(x,y,z)|^2 / (rho_d(x,y,z) c_d(x,y,z))
 %
-% Condicion inicial: T(x,y,z,0) = T_b
+% Condicion inicial: T = T_b, t = 0.
 % Frontera Dirichlet: T = T_b en Abajo, Derecha, Arriba.
 %
 % -------------------------------------------------------------------------
-% DESCRIPCION GENERAL
+% SINTAXIS
 % -------------------------------------------------------------------------
-% Este script construye y resuelve la ecuacion de Pennes en un dominio
-% axisimetrico multiparche usando Isogeometric Analysis (IgA).
+%   pennes_results = mainPennesODE()
+%   pennes_results = mainPennesODE(R)
+%   pennes_results = mainPennesODE(R, a)
+%   pennes_results = mainPennesODE(R, a, rl)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure)
+%   pennes_results = mainPennesODE(R, a, rl, filenameQ, tf, tstop, output_dir, show_figure, theta)
+%   pennes_results = mainPennesODE(..., quarter_points)
+%   pennes_results = mainPennesODE(..., quarter_points, last_max_helm)
 %
-% El flujo de trabajo es:
-%   1) Cargar el campo Q generado por Helmholtz (fichero .mat).
-%   2) Definir la geometria, el espacio multiparche y las condiciones de
-%      frontera.
-%   3) Construir las matrices IgA de masa y rigidez.
-%   4) Resolver el sistema de EDOs con ode15s.
-%   5) Postprocesar la solucion en el instante tstop y, opcionalmente,
-%      generar figuras 2D/3D.
+% Todos los argumentos son opcionales. Si un argumento no se pasa (o se
+% pasa como []), se usa el valor por defecto o se solicita por teclado,
+% segun se indica mas abajo.
 %
 % -------------------------------------------------------------------------
-% ENTRADAS (ARGUMENTOS OPCIONALES)
+% PARAMETROS DE ENTRADA (en orden posicional, todos opcionales)
 % -------------------------------------------------------------------------
-%   filenameQ : (char/string)
-%               Ruta al fichero .mat que contiene la estructura Qdata con
-%               los coeficientes del campo Q por parche.
-%               Por defecto: '../Q_data/Q.mat'.
+%   R          : (double, escalar, > 0)
+%                Radio de la semiesfera que define el dominio fisico Omega.
+%                Por defecto: R = 0.133 [m].
 %
-%   tf        : (double)
-%               Tiempo final de simulacion.
-%               Por defecto: 60.
+%   a          : (double, escalar, > 0)
+%                Semiapertura de la lente acustica.
+%                Por defecto: a = 0.01 [m].
 %
-%   tstop     : (double)
-%               Instante en el que se apaga la fuente Q_e (I_s(t)=0 para
-%               t>tstop). Tambien se usa para el postprocesado principal.
-%               Por defecto: 30.
+%   rl         : (double, escalar, > a)
+%                Radio de curvatura de la lente.
+%                Por defecto: rl = 0.0672 [m].
 %
-%   npts      : (double)
-%               Numero de puntos por direccion parametrica usado en la
-%               cuadratura para construir las matrices IgA.
-%               Por defecto: 50.
+%   filenameQ  : (char | string)
+%                Nombre del fichero .mat que contiene la variable XYQ con
+%                los valores del campo de presion acustica Q(x,y). Debe
+%                contener una matriz N x 3: [x, y, Q(x,y)].
+%                Por defecto: se solicita por teclado con input().
 %
-%   theta     : (double)
-%               Parametro de rotacion usado por geometria_pennes.
-%               Por defecto: pi/2.
+%   tf         : (double, escalar, > 0)
+%                Tiempo final de simulacion [s].
+%                Por defecto: se solicita por teclado con input().
 %
-%   make_plots: (logical)
-%               Si es true, genera y guarda las figuras 3D y 2D.
-%               Por defecto: true.
+%   tstop      : (double, escalar, 0 < tstop < tf)
+%                Instante en el que se detiene la intensidad I_s(t) [s].
+%                Por defecto: se solicita por teclado con input().
 %
-%   output_dir: (char/string)
-%               Carpeta donde se guardan las figuras.
-%               Por defecto: '../outputs'.
+%   output_dir : (char | string | '')
+%                Carpeta donde se guardan las figuras y el fichero
+%                pennes_results.mat. Si se pasa '' (o no se pasa), se usa
+%                la carpeta por defecto ./outputs/a_<a>_rl_<rl>/.
+%                La carpeta se crea si no existe.
 %
-%   R, a, rl  : (double)
-%               Parametros geometricos del problema. Se guardan en la
-%               estructura de salida para facilitar postprocesados.
-%               Por defecto: R=0.1, a=0.01, rl=1/30.
+%   show_figure: (logical | 0 | 1)
+%                Bandera para mostrar (1/true) u omitir (0/false) las
+%                figuras de resultados:
+%                  - Figura 500: T(z) a lo largo del eje Z para t = 5, 10,
+%                    15, 25 y 30 s.
+%                  - Figura 602: superficie 3D rotada de T en t = 30 s.
+%                  - Figura 603: seccion 2D (plano XZ) de T en t = 30 s.
+%                Por defecto: 0 (no mostrar figuras).
 %
-%   n1        : (double)
-%               Parametro de refinamiento usado por geometry_from_Helmholtz
-%               y por problemaPennes.
-%               Por defecto: 15.
+%   theta      : (double, escalar, en radianes)
+%                Angulo de rotacion (alrededor del eje Z) usado para
+%                reconstruir el solido completo a partir del cuarto de
+%                circulo en las figuras 3D y 2D.
+%                Por defecto: theta = 3*pi/2.
 %
-%   quarter_points : (matriz N x 6 o N x 2, opcional)
-%                Puntos de presion fraccionada procedentes de Helmholtz.
-%                Si tiene 6 columnas, su formato es:
-%                  [rho, z, |u|, numero_de_parche, xi, eta]
-%                Si tiene 2 columnas, su formato es [rho, z].
-%                Cuando se proporciona, se evalua T(rho,z) en t = tstop
-%                usando las coordenadas parametricas disponibles.
+%   quarter_points : (double, matriz N x 6)
+%                Puntos precalculados (usualmente por quarter_pressure_points)
+%                con el formato [rho, z, |campo|, patch, xi, eta].
+%                La funcion evalua la temperatura de Pennes en estos puntos
+%                en el instante t = tstop. Util para calcular los puntos
+%                del experimento H-P 3D (z_u, z_d, r_e).
 %                Por defecto: [] (no se evaluan puntos extra).
 %
 %   last_max_helm  : (double, vector)
@@ -85,11 +99,12 @@
 %                Por defecto: [] (no se evalua).
 %
 % -------------------------------------------------------------------------
-% SALIDA
+% PARAMETRO DE SALIDA
 % -------------------------------------------------------------------------
-%   result   : (struct) Estructura con los resultados principales:
-%                .alpha               : (Nt x Ndof) Coeficientes IgA en el
-%                                       tiempo.
+%   pennes_results : (struct)
+%                Estructura con los resultados de la simulacion:
+%
+%                .alpha               : (Nt x Ndof) Coeficientes IgA de T.
 %                .tiempo              : (Nt x 1) Instantes de tiempo.
 %                .R, .a, .rl          : Parametros geometricos.
 %                .tf, .tstop, .theta  : Parametros de tiempo/rotacion.
@@ -101,226 +116,280 @@
 %                .T_quarter_helmholtz : (struct) Temperaturas en los
 %                                       quarter_points (si se pasaron).
 %                .filenameQ_loaded    : Ruta del fichero Q cargado.
+%                .outdir              : Carpeta de salida efectiva.
 %
 % -------------------------------------------------------------------------
-% NOTAS
+% OTROS DATOS INTERNOS RELEVANTES
 % -------------------------------------------------------------------------
-%   - Si no se pasan argumentos, el comportamiento es compatible con la
-%     version interactiva original (se piden filenameQ, tf y tstop).
-%   - Las unidades y convenios de signo se mantienen respecto al codigo
-%     original.
-%   - El postprocesado grafico es opcional (make_plots).
-%   - La fuente Q_e se apaga para t>tstop mediante eval_lado_derecho.
-%   - Existe un bloque comentado para graficar la evolucion temporal en el
-%     ultimo maximo local y en el maximo de Helmholtz (actualmente desactivado).
-%   - Se incluye ademas un bloque para graficar el campo Q en 2D/3D (ver
-%     comentarios en el codigo).
-%   - Existe una version alternativa de matrices IgA (matricesIgAbasicas3D de
+%   T_b        : 35  (temperatura basal del tejido, condicion inicial y de
+%                     frontera de Dirichlet).
+%   z1, z2, z3 : 0.010, 0.032, 0.0675  (grosores de las tres capas).
+%   lambda2    : 1   (factor de escala entre la C de Helmholtz y la de
 %                     Pennes; ver bloque comentado en el codigo).
 %
 % -------------------------------------------------------------------------
-% EJEMPLO DE USO
+% EJEMPLOS
 % -------------------------------------------------------------------------
 %   % Usar todos los valores por defecto (pide filenameQ, tf y tstop)
 %   res = mainPennesODE();
 %
-%   % Ejecucion no interactiva con Q propio y sin figuras
-%   res = mainPennesODE('Q.mat', 60, 30, 50, pi/2, false);
+%   % Hasta tstop, salida por defecto outputs/a_<a>_rl_<rl>/, sin figuras
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30);
 %
-%   % Ejecucion con puntos de presion fraccionada y maximo de Helmholtz
-%   res = mainPennesODE('Q.mat', 60, 30, 50, pi/2, false, '../outputs', ...
-%                       0.1, 0.01, 1/30, 15, quarter_points, last_max);
+%   % Especificando carpeta de salida, sin figuras
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1');
+%
+%   % Con figuras y rotacion por defecto
+%   res = mainPennesODE(0.133, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 1);
+%
+%   % Con quarter_points (experimento H-P 3D)
+%   res = mainPennesODE(0.2, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 0, 3*pi/2, qp);
+%
+%   % Todo explicito (incluyendo last_max_helm)
+%   res = mainPennesODE(0.2, 0.01, 0.0672, 'Q.mat', 60, 30, 'outputs/caso1', 0, 3*pi/2, qp, last_max);
 %
 % -------------------------------------------------------------------------
-% DEPENDENCIAS PRINCIPALES
+% DEPENDENCIAS (deben estar en ./utils o en el path de MATLAB)
 % -------------------------------------------------------------------------
-%   GeoPDEs / NURBS toolbox:
-%   geo_load, geo_read, nrbderiv, nrbtform, nrbkntins, nrbdegelev,
-%   op_f_v_tp, op_gradu_gradv_tp, op_u_v_tp, msh_collected,
-%   msh_evaluate_col, space_vector, sp_collected, sp_drchlt_l2_proj,
-%   sp_eval, sp_precompute, sp_precompute_param, sp_scalar,
-%   sp_to_vtk, sp_vector.
-%
-%   Funciones locales del proyecto:
-%   geometria_pennes, geometry_from_Helmholtz, problemaPennes,
+%   paramCuartCirculoLente, approxspace_multipatch,
 %   ShoenbergparaPennes_lentecurva, k_dSmoothShoenbergPto,
 %   rho_dxc_dSmoothShoenbergPto, matricesIgAbasicas3D,
 %   select_drchlt_dofs, eval_q, eval_lado_derecho, sp_eval,
-%   plot_3D_cylinder_1, ultimo_maximo_local, eval_T_en_rhoz
+%   plot_3D_cylinder_1, eval_T_en_rhoz
 %
 % -------------------------------------------------------------------------
 
-function result = mainPennesODE(filenameQ, tf, tstop, npts, theta, make_plots, output_dir, R, a, rl, n1, quarter_points, last_max_helm)
-% mainPennesODE  Resuelve Pennes y devuelve resultados en una estructura.
-%
-%   result = mainPennesODE(filenameQ, tf, tstop, npts, theta, make_plots, ...
-%                          output_dir, R, a, rl, n1)
-%
-%   Todos los argumentos son opcionales. Si se omiten, se usan los valores
-%   por defecto del script original.
+addpath(genpath('./utils'));
 
-if nargin < 1 || isempty(filenameQ)
-    filenameQ = '../Q_data/Q.mat';
+% -------------------------------------------------------------------------
+% Parseo de argumentos
+% Orden esperado:
+%   args{1}=R, args{2}=a, args{3}=rl, args{4}=filenameQ,
+%   args{5}=tf, args{6}=tstop, args{7}=output_dir,
+%   args{8}=show_figure, args{9}=theta,
+%   args{10}=quarter_points, args{11}=last_max_helm
+% -------------------------------------------------------------------------
+
+narginchk(0,11);
+args  = varargin;
+nargs = numel(args);
+
+R = 0.133;
+if nargs > 0 && ~isempty(args{1}), R = args{1}; end
+
+a = 0.01;
+if nargs > 1 && ~isempty(args{2}), a = args{2}; end
+
+rl = 0.0672;
+if nargs > 2 && ~isempty(args{3}), rl = args{3}; end
+
+if nargs > 3 && ~isempty(args{4})
+    filename = args{4};
+else
+    filename = input('diga la ruta completa del fichero de valores de Q\n','s');
 end
-if nargin < 2 || isempty(tf)
-    tf = 60;
-end
-if nargin < 3 || isempty(tstop)
-    tstop = 30;
-end
-if nargin < 4 || isempty(npts)
-    npts = 50;
-end
-if nargin < 5 || isempty(theta)
-    theta = pi/2;
-end
-if nargin < 6 || isempty(make_plots)
-    make_plots = true;
-end
-if nargin < 7 || isempty(output_dir)
-    output_dir = '../outputs';
-end
-if nargin < 8 || isempty(R)
-    R = 0.1;
-end
-if nargin < 9 || isempty(a)
-    a = 0.01;
-end
-if nargin < 10 || isempty(rl)
-    rl = 1/30;
-end
-if nargin < 11 || isempty(n1)
-    n1 = 50;
-end
-if nargin < 12
-    quarter_points = [];
-end
-if nargin < 13
-    last_max_helm = [];
+S = load(filename,'XYQ');
+XYQ = S.XYQ;
+
+% -------------------------------------------------------------------------
+% Parametros de tiempo
+% -------------------------------------------------------------------------
+if nargs > 4 && ~isempty(args{5})
+    tf = args{5};
+    fprintf('El problema se resuelve en [0,%f]\n', tf)
+else
+    tf = input('tf=');
 end
 
-if ~exist(output_dir, 'dir')
-    mkdir(output_dir);
+if nargs > 5 && ~isempty(args{6})
+    tstop = args{6};
+    fprintf('La intensidad se detiene a los: %f sec.\n', tstop)
+else
+    fprintf('Diga en que segundo se detiene la intensidad\n')
+    tstop = input('tstop=');
 end
 
-T_b=37;
-z1=0.004;
-z2=0.013;
-z3=0.023;
-zmin=0;
-Q=[0.03,0.12];
-
-[geometry,boundaries,interfaces,boundary_interfaces] = geometria_pennes(Q(1),Q(2),a,R,rl,zmin,theta);
-[geometry,n_boundaries]=geometry_from_Helmholtz(geometry,n1);
-geometry = geo_load(geometry);
-[knots, zeta] = kntrefine(geometry(1).nurbs.knots, [npts-1 npts-1], [3 3], [2 2]);
-
-[knots1, ~, degree1] = kntrefine(geometry(1).nurbs.knots, [npts-1 npts-1], [3 3], [2 2]);
-[knots2, ~, degree2] = kntrefine(geometry(2).nurbs.knots, [npts-1 npts-1], [3 3], [2 2]);
-[knots3, ~, degree3] = kntrefine(geometry(3).nurbs.knots, [npts-1 npts-1], [3 3], [2 2]);
-knots4={knots3{1},knots1{2}};
-knots5={knots1{1},knots1{2}};
-knots6={knots2{1},knots1{2}};
-
-knots={knots1,knots2,knots3,knots4,knots5,knots6};
-
-nknots=numel(knots);
-for i=1:nknots
-    knots{i}=kntdegelev(knots{i},[1,1]);
+% -------------------------------------------------------------------------
+% Carpeta de salida (7o argumento). Si vacia -> salida por defecto.
+% -------------------------------------------------------------------------
+outdir_pennes = '';
+if nargs > 6 && ~isempty(args{7})
+    outdir_pennes = args{7};
 end
 
-[rule1,rule2,rule3,rule4,rule5,rule6,msh1,msh2,msh3,msh4,msh5,msh6,sp1,sp2,sp3,sp4,sp5,sp6,spaces,msh]=problemaPennes(knots,n_boundaries,boundaries,geometry,interfaces,boundary_interfaces,n1);
+% -------------------------------------------------------------------------
+% Visualizacion y rotacion (8o y 9o argumentos)
+% -------------------------------------------------------------------------
+show_figure = 0;
+if nargs > 7 && ~isempty(args{8})
+    show_figure = args{8};
+end
 
-% Cargar el campo Q desde fichero
-if ~isfile(filenameQ)
-    error('No se encontro el fichero Q: %s', filenameQ);
+theta = 3*pi/2;
+if nargs > 8 && ~isempty(args{9})
+    theta = args{9};
 end
-loaded = load(filenameQ);
-if ~isfield(loaded, 'Qdata')
-    error('El fichero %s no contiene la variable Qdata.', filenameQ);
-end
-Qdata = loaded.Qdata;
-if ~isfield(Qdata, 'geometry')
-    error('El fichero %s no contiene la geometria usada para calcular Q.', filenameQ);
-end
-geometry_Q = Qdata.geometry;
-if ~geo_load_check(geometry_Q, geometry)
-    error(['La geometria de Q.mat no coincide con la geometria de Pennes. ' ...
-           'Use el Q.mat generado por el orquestador para este caso o ajuste los parametros.']);
-end
-fprintf('Cargado Q desde: %s\n', filenameQ);
 
+quarter_points = [];
+if nargs > 9 && ~isempty(args{10})
+    quarter_points = args{10};
+end
+
+last_max_helm = [];
+if nargs > 10 && ~isempty(args{11})
+    last_max_helm = args{11};
+end
+
+% Directorio efectivo de salida (se usa tanto para .mat como para figuras)
+if isempty(outdir_pennes)
+    outdir_efectivo = fullfile('outputs', sprintf('a_%g_rl_%g', a, rl));
+else
+    outdir_efectivo = outdir_pennes;
+end
+if ~exist(outdir_efectivo,'dir')
+    mkdir(outdir_efectivo);
+end
+
+% -------------------------------------------------------------------------
+% Geometria
+% -------------------------------------------------------------------------
+fprintf('------------------------------------------------------------------\n')
+fprintf('Solucion IgA de la ecuacion de Pennes en un problema\n')
+fprintf('donde se conoce la solucion exacta\n')
+fprintf('------------------------------------------------------------------\n')
+
+z_c = sqrt(rl^2 - a^2);
+
+z1 = 0.010; z2 = 0.032; z3 = 0.0675;
+zmin = z_c - rl;
+
+[geometry,boundaries,interfaces,boundary_interfaces] = paramCuartCirculoLente(R, a, z_c, rl, 0);
+
+% -------------------------------------------------------------------------
+% Espacio spline
+% -------------------------------------------------------------------------
+fprintf('------------------------------------------------------------------\n')
+
+n1 = 50;
+%n1 = 10;
+m1=3*n1; n3=4*n1;
+
+[space,msh]=approxspace_multipatch(geometry,boundaries,interfaces,boundary_interfaces,n1,m1,n3);
+Ndof = space.ndof;
+
+% -------------------------------------------------------------------------
+% Matrices IgA
+% -------------------------------------------------------------------------
+fprintf('----------------------------------------------------\n')
+fprintf('Calculo de las matrices IgA basicas\n')
+fprintf('orden de las matrices=%i\n',Ndof)
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Construir el aproximante de Shoenberg para las funciones constantes por
+% capas que definen la densidad rho, el calor especifico c_s y la
+% conductividad termica k_s
 [rho_dcoef,c_dcoef,k_dcoef,knots]=ShoenbergparaPennes_lentecurva(50,3,z1,z2,z3,zmin,R,0);
 
 %
-% Calcular las matrices IgA de masa y rigidez del espacio de aproximacion multipatch
+% Calcular las matrices IgA de masa y rigidez de la ecuacion de Pennes
 fprintf('----------------------------------------------------------------\n')
-fprintf('Calculo de las matrices IgA multipatch de masa y rigidez\n')
+fprintf('Calculo de las matrices IgA multiparche de masa y rigidez\n')
 fprintf('----------------------------------------------------------------\n')
 tic
 k_dfun       = @(rho,z) k_dSmoothShoenbergPto(rho,z,3,knots,k_dcoef);
 rho_dxc_dfun = @(rho,z) rho_dxc_dSmoothShoenbergPto(rho,z,3,knots,rho_dcoef,c_dcoef);
 
-[M_0, K_0, K_d,alpha_d,q]=matricesIgAbasicas3D(k_dfun,rho_dxc_dfun,Qdata,sp1,sp2,sp3,sp4,sp5,sp6,msh1,msh2,msh3,msh4,msh5,msh6,spaces,T_b);
+[M,K] = matricesIgAbasicas3D(space,msh,rho_dxc_dfun,k_dfun);
+toc
 
-fprintf('Tiempo de calculo de las matrices IgA %f\n',toc)
+%% Reducir las matrices M y K a los bloques correspondientes a los nodos que no estan
+%% relacionados con la frontera de Dirichlet, que son los coeficientes que se tienen 
+%% que calcular.
+[drchlt_dofs, free_dofs] = select_drchlt_dofs(space);
 
-%Condiciones de Dirichlet homogeneas en todo menos en la superficie de contacto con el fluido
-drchlt_dofs=[];
-for iref = [2,3,4,6]
-    drchlt_dofs = union (drchlt_dofs, spaces{iref}.boundary(5).dofs);
-end
+M_0 = M(free_dofs, free_dofs);
+K_0 = K(free_dofs, free_dofs);
+K_d = K(free_dofs, drchlt_dofs);
 
-%Condicion iniciales
-alpha_0_inicial = zeros(spaces.ndof, 1);
-alpha_0_inicial(drchlt_dofs) = T_b;
-alpha_0_inicial(setdiff(1:spaces.ndof, drchlt_dofs)) = T_b;
+%% Calculo de la condicion inicial
+T_b = 35;
+alpha_0_inicial = T_b*ones(length(free_dofs),1);
+n_d=length(drchlt_dofs);
+alpha_d = T_b*ones(n_d,1);
 
-% Resolver el problema de Pennes
-% Utilizaremos el solver ode15s para resolver el problema de Pennes. Seleccionaremos un vector de tiempos de 0 a tf con un paso de tiempo de tf/100.
+%% Calculo del vector del lado derecho
 
-% Parametros del solver
-ATol = 1.0e-9*ones(spaces.ndof,1);
-ATol(drchlt_dofs) = 1e-12;
+%%% La escala lambda2 es el cociente entre
+%%% la C que viene de Helmotz dividido por el nuevo C que se quiere para
+%%% Pennes
+% C_Helmotz = 1e6;
+% C_Pennes = 4e5;
+% lambda2 = (C_Pennes/C_Helmotz)^2;
 
+lambda2 = 1;
+Qval = scatteredInterpolant(XYQ(:,1),XYQ(:,2),lambda2*XYQ(:,3),'nearest');
+
+q = eval_q(space, msh, free_dofs, Qval);  % no depende del tiempo
+
+%% Calculo del sistema de ODEs
+fprintf('-------------------------------------------------------------\n')
+fprintf('Calculando la solucion del sistema ODE\n')
+ATol = 1.0e-12; 
 RTol = 1.0e-10; 
 opts = odeset('RelTol',RTol,'AbsTol',ATol,'Mass',M_0,'Jacobian',-K_0);
+
 
 t_in = 0;
 N= 100;
 step = (tf- t_in)/N;
 
-% Construccion del sistema de EDOs
-% Seleccion del solver
-tic
-solver_name = 'ode15s';
-[tiempo,alphaI0,S]= ode15s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+tic;
+solver_name = 'ode23t';
+[tiempo,alphaI0,S]= ode23t(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 
-% solver_name = 'ode15i';
-% alpha_0_inicial=alpha_0_inicial-M_0\q;
-%[tiempo,alphaI0,S]= ode15i(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+% solver_name = 'ode23s';
+% [tiempo,alphaI0,S]= ode23s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 
-% [t, alphaI0] = ode15i(@(t, alpha_0, dalpha_0_dt) Pennes_rhs(t, alpha_0, dalpha_0_dt, tstop, M_0, K_0, K_d, alpha_d, q), [t_in, tf], alpha_0_inicial, zeros(spaces.ndof,1), opts);
-% alpha_0_inicial=alpha_0_inicial+M_0\(K_0*alpha_0_inicial+q);
+% solver_name = 'ode45';
+% [tiempo,alphaI0,S]= ode45(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 
-% [t,alphaI0]= ode15s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),tspan, alpha_0_inicial, opts);
+% solver_name = 'ode15s';
+% [tiempo,alphaI0,S]= ode15s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode23';
+% [tiempo,alphaI0,S]= ode23(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode113';
+% [tiempo,alphaI0,S]= ode113(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 
 % solver_name = 'ode23tb';
 % [tiempo,alphaI0,S]= ode23tb(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode15i';
+% [tiempo,alphaI0,S]= ode15i(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode23s';
+% [tiempo,alphaI0,S]= ode23s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 solver_time = toc;
 
 fprintf('Metodo de solucion %s\n',solver_name)
-fprintf('Elapsed time is %g seconds.\n',solver_time)
+fprintf('-------------------------------------------------------------\n')
+fprintf('Results of ODE solver\n')
 fprintf('Number of successful steps = %i\n',S(1))
 fprintf('Number of failed attemps = %i\n',S(2))
 fprintf('Number of evaluations of the right hand side F(t,y)= %i\n',S(3))
-fprintf('Number of evaluations of the Jacobian dF(t,y)/dy =%i\n',S(4))
+fprintf('Number of evaluations of the Jacobian J(t,y)= %i\n',S(4))
 fprintf('Number of LU decompositions = %i\n',S(5))
 fprintf('Number of solutions of linear systems = %i\n',S(6))
 fprintf('time to solve de ODE systems = %e\n',solver_time)
+fprintf('-------------------------------------------------------------\n')
 
-alpha=zeros(size(alphaI0,1),spaces.ndof);
-alpha(:,setdiff(1:spaces.ndof,drchlt_dofs))=alphaI0(:,setdiff(1:spaces.ndof,drchlt_dofs));
+% -------------------------------------------------------------------------
+% Reconstruir el vector completo alpha(t)
+% -------------------------------------------------------------------------
+Nt=length(tiempo);
+alpha = zeros(Nt, Ndof);
+alpha(:, free_dofs) = alphaI0;
 alpha(:, drchlt_dofs) = T_b;
 
 % -------------------------------------------------------------------------
@@ -328,32 +397,23 @@ alpha(:, drchlt_dofs) = T_b;
 % -------------------------------------------------------------------------
 npoints_prof = 2000;
 z_p     = linspace(0, 1, npoints_prof);
-pts_prof = {z_p, z_p};
+ptsejez = {0, z_p};
 
 [~, j_tstop] = min(abs(tiempo - tstop));
 
-% Perfil en el eje rho=0: parches 1 (bottom) y 2 (top)
-Z1 = []; T1 = [];
-Z2 = []; T2 = [];
-try
-    [T1v, F1] = sp_eval(alpha(j_tstop, space.gnum{1}), space.sp_patch{1}, geometry(1), pts_prof);
-    Z1 = squeeze(F1(2,:,:));
-    T1 = squeeze(T1v);
-catch
-    % fallback por si la evaluacion en eje degenera
-end
-try
-    [T2v, F2] = sp_eval(alpha(j_tstop, space.gnum{2}), space.sp_patch{2}, geometry(2), pts_prof);
-    Z2 = squeeze(F2(2,:,:));
-    T2 = squeeze(T2v);
-catch
-end
+[T1, F1] = sp_eval(alpha(j_tstop,space.gnum{1}), space.sp_patch{1}, geometry(1), ptsejez);
+Z1 = squeeze(F1(2,:,:))';
+[T2, F2] = sp_eval(alpha(j_tstop,space.gnum{2}), space.sp_patch{2}, geometry(2), ptsejez);
+Z2 = squeeze(F2(2,:,:))';
 
 Zcat = [Z1(:); Z2(:)];
 Tcat = [T1(:); T2(:)];
 
-% Filtrar puntos no validos
-keep = isfinite(Zcat) & isfinite(Tcat);
+% Ordenar por Z y deduplicar la interfaz entre patches
+[Zcat, isort] = sort(Zcat);
+Tcat = Tcat(isort);
+tol_dedup = 1e-6 * max(Zcat);
+keep = [true; diff(Zcat) > tol_dedup];
 Zcat = Zcat(keep);
 Tcat = Tcat(keep);
 
@@ -364,10 +424,10 @@ Z_max_local = Zcat(idx_max);
 
 % --- (c) T en el punto del maximo de Helmholtz ---
 T_en_last_max_helm = NaN;
-Z_last_max_helm = NaN;
-if ~isempty(last_max_helm)
+Z_last_max_helm    = NaN;
+if ~isempty(last_max_helm) && numel(last_max_helm) >= 1
     Z_last_max_helm = last_max_helm(1);
-    T_en_last_max_helm = eval_T_en_rhoz(0, Z_last_max_helm, alpha(j_tstop,:), space, geometry);
+    [T_en_last_max_helm, ~] = eval_T_en_rhoz(alpha(j_tstop,:), space, geometry, 0, Z_last_max_helm);
 end
 
 ultimo_max_local = struct( ...
@@ -387,193 +447,174 @@ if ~isnan(Z_last_max_helm)
 end
 
 % -------------------------------------------------------------------------
-% Temperatura en los quarter_points de Helmholtz (si se proporcionaron)
+% Temperatura en los quarter_points (evaluados en z = z_c, plano focal)
 % -------------------------------------------------------------------------
-T_quarter_helmholtz = struct( ...
-    't_eval', tiempo(j_tstop), ...
-    'rho',    zeros(0,1), ...
-    'z',      zeros(0,1), ...
-    'T',      zeros(0,1), ...
-    'patch',  zeros(0,1), ...
-    'xi',     zeros(0,1), ...
-    'eta',    zeros(0,1));
-
+T_quarter_helmholtz = [];
 if ~isempty(quarter_points)
     nq = size(quarter_points,1);
-    rho_q = quarter_points(:,1);
-    z_q   = quarter_points(:,2);
-    T_q   = NaN(nq,1);
+
+    T_quarter_helmholtz = struct( ...
+        'rho',          quarter_points(:,1), ...
+        'z',            quarter_points(:,2), ...
+        'T',            nan(nq,1), ...
+        'patch',        quarter_points(:,4), ...
+        'xi',           quarter_points(:,5), ...
+        'eta',          quarter_points(:,6));
+
+
     for k = 1:nq
-        T_q(k) = eval_T_en_rhoz(rho_q(k), z_q(k), alpha(j_tstop,:), space, geometry);
-    end
-    T_quarter_helmholtz.rho = rho_q;
-    T_quarter_helmholtz.z   = z_q;
-    T_quarter_helmholtz.T   = T_q;
-    if size(quarter_points,2) >= 6
-        T_quarter_helmholtz.patch = quarter_points(:,4);
-        T_quarter_helmholtz.xi    = quarter_points(:,5);
-        T_quarter_helmholtz.eta   = quarter_points(:,6);
-    else
-        T_quarter_helmholtz.patch = NaN(nq,1);
-        T_quarter_helmholtz.xi    = NaN(nq,1);
-        T_quarter_helmholtz.eta   = NaN(nq,1);
+        patchk = quarter_points(k,4);
+        xik    = quarter_points(k,5);
+        etak   = quarter_points(k,6);
+
+        if isnan(patchk) || patchk < 1 || patchk > space.npatch
+            warning('quarter_point %d: patch invalido (%g)', k, patchk);
+            continue;
+        end
+
+        T_quarter_helmholtz.T(k) = sp_eval(alpha(j_tstop, space.gnum{patchk}), ...
+                                 space.sp_patch{patchk}, ...
+                                 geometry(patchk), ...
+                                 {xik, etak});
     end
 
-    fprintf('\nTemperatura en quarter_points (tstop=%.4g s):\n', tiempo(j_tstop));
-    fprintf('  %-4s %-10s %-10s %-6s %-10s\n', 'k', 'rho', 'z', 'patch', 'T');
+    fprintf('\nTemperaturas en quarter_points (t=tstop):\n');
+    fprintf('  %-4s %-10s %-10s %-6s %-10s\n', ...
+            'k','rho','z','patch','T_pennes');
+
     for k = 1:nq
         fprintf('  %-4d %-10.4g %-10.4g %-6d %-10.4f\n', ...
                 k, T_quarter_helmholtz.rho(k), T_quarter_helmholtz.z(k), ...
-                T_quarter_helmholtz.patch(k), ...
-                T_quarter_helmholtz.T(k));
+                T_quarter_helmholtz.patch(k), T_quarter_helmholtz.T(k));
     end
     
 end
 
 % -------------------------------------------------------------------------
-% (Opcional) Graficar la evolucion temporal en los puntos de interes
+% Guardar resultados de Pennes
 % -------------------------------------------------------------------------
-% Descomentar el siguiente bloque si se desea graficar T(t) en el ultimo
-% maximo local y en el maximo de Helmholtz. Por defecto esta desactivado
-% para no ralentizar la ejecucion en lotes grandes.
-%
-% figure;
-% hold on;
-% T_t_lastmax = zeros(size(tiempo));
-% T_t_helmmax = zeros(size(tiempo));
-% for jt = 1:numel(tiempo)
-%     T_t_lastmax(jt) = eval_T_en_rhoz(0, Z_max_local, alpha(jt,:), space, geometry);
-%     if ~isnan(Z_last_max_helm)
-%         T_t_helmmax(jt) = eval_T_en_rhoz(0, Z_last_max_helm, alpha(jt,:), space, geometry);
-%     else
-%         T_t_helmmax(jt) = NaN;
-%     end
-% end
-% plot(tiempo, T_t_lastmax, 'LineWidth', 2);
-% plot(tiempo, T_t_helmmax, 'LineWidth', 2);
-% xlabel('t'); ylabel('T');
-% legend('Ultimo maximo local', 'Maximo Helmholtz');
-% title('Evolucion temporal de la temperatura');
-% grid on;
+pennes_results = struct();
+pennes_results.alpha                = alpha;
+pennes_results.tiempo               = tiempo;
+pennes_results.R                    = R;
+pennes_results.a                    = a;
+pennes_results.rl                   = rl;
+pennes_results.tf                   = tf;
+pennes_results.tstop                = tstop;
+pennes_results.theta                = theta;
+pennes_results.ultimo_max_local     = ultimo_max_local;
+pennes_results.T_quarter_helmholtz  = T_quarter_helmholtz;
+pennes_results.filenameQ_loaded     = filename;
+pennes_results.outdir               = outdir_efectivo;
+pennes_results.solver_time          = solver_time
+pennes_results.Ndof                 = Ndof
+
+save(fullfile(outdir_efectivo,'pennes_results.mat'), 'pennes_results');
+fprintf('Resultados Pennes guardados en: %s\n', ...
+        fullfile(outdir_efectivo,'pennes_results.mat'));
 
 % -------------------------------------------------------------------------
-% Postprocesado grafico (2D y 3D)
+% Figuras
 % -------------------------------------------------------------------------
-if make_plots
-    % 3D en tstop
-    vtk_pts = {linspace(0, 1, 50), linspace(0, 1, 50), linspace(0, 1, 50)};
-    plot_3D_cylinder_1(alpha(j_tstop,:), geometry, space, vtk_pts, theta);
-    title('Temperatura 3D');
-    if ~exist(output_dir, 'dir'); mkdir(output_dir); end
-    saveas(gcf, fullfile(output_dir, '3D.fig'));
+if show_figure == 1
+    outdir = outdir_efectivo;   % ya creado en el parseo
+    fprintf('Figuras se guardaran en: %s\n', outdir);
 
-    % 2D en tstop (plano rho-z)
-    [Tplot, Rho, Z] = deal([]);
-    pts2d = {linspace(0,1,80), linspace(0,1,80)};
-    figure;
-    hold on;
-    for patch = 1:n_patch
-        [Tpv, Fpv] = sp_eval(alpha(j_tstop, space.gnum{patch}), space.sp_patch{patch}, geometry(patch), pts2d);
-        [Rpv, Zpv] = deal(squeeze(Fpv(1,:,:)), squeeze(Fpv(2,:,:)));
-        surf(Rpv, Zpv, Tpv, 'EdgeColor', 'none');
+    %% ---- Solucion a lo largo del eje Z ----
+    figure(500); clf; grid on; hold on
+    npoints = 800;
+    z_p     = linspace(0,1,npoints);
+    ptsejez = {0, z_p};
+    max_value_g = 0;
+
+    tiempos_plot = [5 10 15 25 30];
+    colores      = {'-m','-k','-r','-g','-b'};
+    leyendas     = cell(1,numel(tiempos_plot));
+
+    for k = 1:numel(tiempos_plot)
+        tk = tiempos_plot(k);
+        [~,jk] = min(abs(tiempo - tk));
+
+        [T1, F1] = sp_eval(alpha(jk,space.gnum{1}), space.sp_patch{1},geometry(1), ptsejez);
+        Z1 = squeeze(F1(2,:,:))';
+
+        [T2, F2] = sp_eval(alpha(jk,space.gnum{2}), space.sp_patch{2},geometry(2), ptsejez);
+        Z2 = squeeze(F2(2,:,:))';
+
+        Zplot  = [Z1, Z2];
+        Tplot  = [T1, T2];
+        plot(Zplot, Tplot, colores{k}, 'LineWidth', 2, 'MarkerSize', 6);
+        max_value_g = max(max(Tplot), max_value_g);
+        leyendas{k} = sprintf('t=%d sec', tk);
     end
-    view(2); axis equal tight; colorbar;
-    title('Temperatura 2D');
-    xlabel('\rho'); ylabel('z');
-    saveas(gcf, fullfile(output_dir, '2D.fig'));
-end
 
-% -------------------------------------------------------------------------
-% (Opcional) Graficar el campo Q en 2D/3D
-% -------------------------------------------------------------------------
-% Descomentar para visualizar el campo Q cargado desde filenameQ.
-% figure;
-% hold on;
-% for patch = 1:n_patch
-%     Qv = eval_q(Qdata, patch, pts2d{1}, pts2d{2});
-%     [Fpv] = sp_eval(zeros(size(space.gnum{patch})), space.sp_patch{patch}, geometry(patch), pts2d);
-%     [Rpv, Zpv] = deal(squeeze(Fpv(1,:,:)), squeeze(Fpv(2,:,:)));
-%     surf(Rpv, Zpv, Qv, 'EdgeColor', 'none');
-% end
-% view(2); axis equal tight; colorbar;
-% title('Campo Q');
-% xlabel('\rho'); ylabel('z');
+    plot([z1,z1],[35,max_value_g],'--c','LineWidth',2,'HandleVisibility','off')
+    plot([z2,z2],[35,max_value_g],'--c','LineWidth',2,'HandleVisibility','off')
 
-% -------------------------------------------------------------------------
-% Guardar resultados en estructura de salida
-% -------------------------------------------------------------------------
-result = struct();
-result.alpha = alpha;
-result.tiempo = tiempo;
-result.R = R;
-result.a = a;
-result.rl = rl;
-result.tf = tf;
-result.tstop = tstop;
-result.theta = theta;
-result.ultimo_max_local = ultimo_max_local;
-result.T_quarter_helmholtz = T_quarter_helmholtz;
-result.filenameQ_loaded = filenameQ;
+    legend(leyendas,'Location','best')
+    xlabel('Temp.'); ylabel('Z');
+    ax = gca; ax.FontSize = 12; ax.FontWeight = 'bold';
+    hold off
 
-% Tambien guardar en base para compatibilidad con flujos previos
-assignin('base', 'pennes_results', result);
+    fname500 = fullfile(outdir, 'T_vs_z.fig');
+    save_figure(figure(500), outdir, 'T_vs_z.fig');
+    fprintf('Guardada: %s\n', fname500);
 
-% -------------------------------------------------------------------------
-% Figuras adicionales (legacy)
-% -------------------------------------------------------------------------
-if make_plots
+    %% ---- Solucion en todo Omega ----
+    % theta ya esta definido arriba (args{9}), no redeclarar.
+    figure(602); clf; hold on; grid on
+    figure(603); clf; hold on; grid on
+
+    npoints=100;
+    pts = {linspace(0, 1, npoints), linspace(0, 1, npoints)};
+
+    n_patch = space.npatch;
+
+    min_value_g = inf;
     max_value_g = 0;
 
     t_eval = 30;
-    [~,j]  = min(abs(tiempo - t_eval));
+    [~,j] = min(abs(tiempo - t_eval));
     for patch = 1:n_patch
         [Taprox, F] = sp_eval (alpha(j,space.gnum{patch}), space.sp_patch{patch}, geometry(patch), pts);
         [Rho, Z]  = deal(squeeze(F(1,:,:)), squeeze(F(2,:,:)));
-        max_value_g = max(max_value_g, max(Taprox(:)));
-    end
-    
-    max_value_g = max(T_b, max_value_g);
-    
-    for patch = 1:n_patch
-        [Taprox, F] = sp_eval (alpha(j,space.gnum{patch}), space.sp_patch{patch}, geometry(patch), pts);
-        [Rho, Z]  = deal(squeeze(F(1,:,:)), squeeze(F(2,:,:)));
-    
-        s1=subplot(2,n_patch,patch);
-        surf(Rho,Z,Taprox,'EdgeColor','none','Facecolor','interp')
-        view(0,90);
-        colorbar
-        axis equal
-        axis tight
-        caxis(s1,[T_b,max_value_g]);
-    end
-    saveas(gcf,fullfile(outdir,'3D.fig'))
-    
-    [X,Y,Z]=cylinder(linspace(0,pi/2,200),200);
-    X=R*X;
-    Y=R*Y;
-    Z=0.1*Z;
-    for k=1:n_patch
-        [Taprox,F] = sp_eval (alpha(j,space.gnum{k}), space.sp_patch{k}, geometry(k), pts);
-        [Rho, Z_cyl] = deal(squeeze(F(1,:,:)), squeeze(F(2,:,:)));
-        Taprox=squeeze(Taprox);
-        Tap3D=kron(Taprox,ones(1,1,100));
-        XX=kron(Rho,ones(1,1,100));
-        ZZ=kron(Z_cyl,ones(1,1,100));
-        Ang=linspace(theta-pi/2,theta,100);
-        Ang=kron(Ang,ones(200,200));
-        Ang=permute(Ang,[1,3,2]);
-        
-        h = surf(XX.*cos(Ang),XX.*sin(Ang),ZZ,Tap3D);
-        set(h,'EdgeColor','none','FaceColor','interp');
-        view(45,45);
-        axis equal
-        axis off
+
+        %% Figura 3D con la solucion calculada en un tiempo fijo
+        min_value_g = min(min(Taprox(:)), min_value_g);
+        max_value_g = max(max(Taprox(:)), max_value_g);
+
+        figure(602), hold on,grid on
+        plot_3D_cylinder_1(Rho, Z, Taprox, theta, min_value_g, max_value_g, ...
+            ['Temperatura para t = ', num2str(tiempo(j)), 'sec'],...
+            z1,z2,z3);
+        title(['Superficie rotada para el timepo t=', num2str(tiempo(j)), 'sec']);
+
+        %%% Grafico las curvas de los bordes
         hold on
-        caxis([T_b,max_value_g]);
-        colorbar
+        x_rho = R*sin(0:0.001:pi/2);
+        x_z = R*cos(0:0.001:pi/2);
+        x_zero = zeros(1,length(x_rho));
+        plot3(x_rho,x_zero,x_z, 'LineStyle', '--', 'LineWidth', 2, 'Color', 'w'); %
+        plot3(x_zero, -x_rho,x_z, 'LineStyle', '--', 'LineWidth', 2, 'Color', 'w'); %
+        hold off
+        ax = gca;ax.FontSize = 12;ax.FontWeight = 'bold';
+
+        %% Figura 2D sobre el Plano XZ
+        figure(603), hold on,grid on
+        surf(Rho, Z, Taprox,'EdgeColor', 'flat')
+        surf(-Rho, Z, Taprox,'EdgeColor', 'flat')
+        title(['Plano 2D para el timepo t=', num2str(tiempo(j)), 'sec']);
+        ax = gca; ax.FontSize = 12; ax.FontWeight = 'bold';
+        cb = colorbar;
+        cb.Limits = [min_value_g, max_value_g];
+        xlabel('X'); ylabel('Z');
+        hold off
+
     end
-    saveas(gcf,fullfile(outdir,'2D.fig'))
-    
+
+    % Guardar figuras 602 y 603 (opcional; antes solo se mostraban)
+    save_figure(figure(602), outdir,'3D.fig');
+    save_figure(figure(603), outdir,'2D.fig');
     fprintf('Guardadas: %s y %s\n', ...
             fullfile(outdir,'3D.fig'), fullfile(outdir,'2D.fig'));
 end
