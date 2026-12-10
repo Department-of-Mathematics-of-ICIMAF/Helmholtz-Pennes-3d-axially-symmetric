@@ -166,16 +166,16 @@ xlabel(ax, 'X'); ylabel(ax, 'Y'); zlabel(ax, 'Z');
 title(ax, 'abs(u_h)');
 hold(ax, 'on');
 
-crear_solido_revolucion2(ax, Rhop1, Zp1, sol1, params.ang, global_clim);
-crear_solido_revolucion2(ax, Rhop2, Zp2, sol2, params.ang, global_clim);
-crear_solido_revolucion2(ax, Rhop3, Zp3, sol3, params.ang, global_clim);
+% crear_solido_revolucion2(ax, Rhop1, Zp1, sol1, params.ang, global_clim);
+% crear_solido_revolucion2(ax, Rhop2, Zp2, sol2, params.ang, global_clim);
+% crear_solido_revolucion2(ax, Rhop3, Zp3, sol3, params.ang, global_clim);
 % camlight(ax, 'left');
-axes(ax);           % Hace que 'ax' sea el eje actual
-camlight('left');   % Ahora camlight act?a sobre el eje actual
-lighting(ax, 'gouraud');
-material(ax, 'dull');
-colorbar(ax);
-save_figure(fig_surface, output_dir, 'solution_revolution');
+% axes(ax);           % Hace que 'ax' sea el eje actual
+% camlight('left');   % Ahora camlight act?a sobre el eje actual
+% lighting(ax, 'gouraud');
+% material(ax, 'dull');
+% colorbar(ax);
+% save_figure(fig_surface, output_dir, 'solution_revolution');
 end
 
 function [fig, ax] = solution_2d_figure(rho_data, z_data, sol_data, ...
