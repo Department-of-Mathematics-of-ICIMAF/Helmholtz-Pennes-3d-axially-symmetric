@@ -11,6 +11,14 @@ function run_hp3d_experiment(base_file)
 %   el barrido, pues las claves (R,a,rl) del resumen se actualizan.
 
     root_dir = fileparts(fileparts(mfilename('fullpath')));
+
+    % Configuracion local opcional, por ejemplo rutas de GeoPDEs/NURBS.
+    % Este archivo no se versiona; si no existe, la ejecucion continua.
+    local_paths_file = fullfile(root_dir, 'local_paths.m');
+    if isfile(local_paths_file)
+        run(local_paths_file);
+    end
+
     addpath(fullfile(root_dir, 'utils'));
     if nargin < 1 || isempty(base_file)
         base_file = fullfile(root_dir, 'inputs', 'hp3d_base.json');
