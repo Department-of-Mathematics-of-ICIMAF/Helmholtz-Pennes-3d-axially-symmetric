@@ -10,6 +10,13 @@ function resumen_result = run_hp3d_cases(case_defs)
               'CASE_DEFS debe ser un arreglo celda no vacio.');
     end
 
+    % Crear figuras invisibles y restaurar la preferencia original al salir,
+    % tanto si la ejecucion termina correctamente como si ocurre un error.
+    previous_figure_visibility = get(0, 'DefaultFigureVisible');
+    restore_figure_visibility = onCleanup( ...
+        @() set(0, 'DefaultFigureVisible', previous_figure_visibility)); %#ok<NASGU>
+    set(0, 'DefaultFigureVisible', 'off');
+
     root_dir = get_project_root();
     helmholtz_dir = fullfile(root_dir, 'Helmholtz', 'Variable k Helmholtz');
     pennes_dir = fullfile(root_dir, 'Pennes', 'Pennes_3_layers');
