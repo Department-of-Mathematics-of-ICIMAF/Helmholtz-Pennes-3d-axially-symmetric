@@ -61,7 +61,7 @@ for ii=1:npt1
        end
     end
 end
-fig23 = figure(23, 'Visible', figure_visibility); clf(fig23); hold on 
+fig23 = activate_figure(23, figure_visibility); clf(fig23); hold on 
 %mesh(MFX,MFY,C,COLOR)
 surf(MFX,MFY,C,COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
@@ -71,7 +71,7 @@ axis(ax,'equal');
 ax.XLim = [0 r];
 ax.YLim = [zmin r];
 
-fig25 = figure(25, 'Visible', figure_visibility); clf(fig25); grid on, hold on 
+fig25 = activate_figure(25, figure_visibility); clf(fig25); grid on, hold on 
 surf(MFX,MFY,abs(K),COLOR,'Facecolor','interp','EdgeColor','none','FaceAlpha',0.5);
 ax=gca;
 ax.FontSize=16;
