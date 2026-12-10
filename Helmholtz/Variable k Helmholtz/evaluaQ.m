@@ -18,10 +18,11 @@ end
 if nargin < 9 || isempty(npoints)
     npoints = 250;
 end
+figure_visibility = get(0, 'DefaultFigureVisible');
 pts = {linspace(0, 1, npoints), linspace(0, 1, npoints)};
 
 % Evaluamos la funcion Q para graficarla parche por parche
-fig351 = figure(351); clf(fig351); hold on, grid on
+fig351 = figure(351, 'Visible', figure_visibility); clf(fig351); hold on, grid on
 axis([-0.15 0.15 -0.02 0.15])
 colorbar
 axis tight, axis equal

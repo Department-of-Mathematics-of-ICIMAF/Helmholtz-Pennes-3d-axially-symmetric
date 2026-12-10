@@ -6,6 +6,7 @@ function [last_max, preim, quarter_points] = postprocess_helmholtz(u, space, geo
 %   [rho, z, |u|, numero_de_parche, xi, eta].
 
 fprintf('Postprocesamiento grafico\n')
+figure_visibility = get(0, 'DefaultFigureVisible');
 
 % Solucion a lo largo del eje z.
 zp = linspace(0, 1, params.npoints_axis);
@@ -15,17 +16,17 @@ Zp1 = deal(squeeze(Fzp1(2,:,:)));
 [up2, Fzp2] = sp_eval(u(space.gnum{2}), space.sp_patch{2}, geometry(2), pts);
 Zp2 = deal(squeeze(Fzp2(2,:,:)));
 
-fig400 = figure(400); clf(fig400); grid on; hold on;
+fig400 = figure(400, 'Visible', figure_visibility); clf(fig400); grid on; hold on;
 plot(Zp1, real(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, real(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Parte Real de la solucion de Helmholtz sobre el eje z');
 
-fig500 = figure(500); clf(fig500); grid on; hold on;
+fig500 = figure(500, 'Visible', figure_visibility); clf(fig500); grid on; hold on;
 plot(Zp1, imag(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, imag(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Parte imaginaria de la solucion de Helmholtz sobre el eje z');
 
-fig600 = figure(600); clf(fig600); grid on; hold on;
+fig600 = figure(600, 'Visible', figure_visibility); clf(fig600); grid on; hold on;
 plot(Zp1, abs(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, abs(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Valor absoluto de la solucion de Helmholtz sobre el eje z');
@@ -33,13 +34,13 @@ title('Valor absoluto de la solucion de Helmholtz sobre el eje z');
 save_figure(fig400, output_dir, 'axis_real');
 save_figure(fig500, output_dir, 'axis_imag');
 
-% Punto focal mediante la heuristica del ultimo maximo local.
+% Punto focal mediante el maximo global del perfil muestreado en el eje.
 Z = [Zp1', Zp2'];
 up = [abs(up1), abs(up2)];
-ind = ultimo_maximo_local(up);
+[~, ind] = max(up);
 last_max = [Z(ind), up(ind)];
 
-figure(fig600); hold on;
+figure(fig600, 'Visible', figure_visibility); hold on;
 plot(last_max(1), last_max(2), 'ko', 'MarkerSize', 10);
 previous = max(1, ind-10):ind-1;
 next_indices = ind+1:min(numel(up), ind+10);
@@ -48,7 +49,7 @@ plot(Z(previous), up(previous), 'o', 'Color', 'green', ...
 plot(Z(next_indices), up(next_indices), 'o', 'Color', 'green', ...
      'MarkerFaceColor', 'green');
 
-fprintf('Ultimo maximo local: (%e, %e)\n', last_max(1), last_max(2));
+fprintf('Maximo global en el eje: (%e, %e)\n', last_max(1), last_max(2));
 fprintf('Indice: %d\n', ind);
 save_figure(fig600, output_dir, 'axis_abs');
 
@@ -57,9 +58,9 @@ z_f = Z(ind);
 fprintf('Altura del foco z_f = %e\n', z_f);
 preim = preimagen_linea_focal(geometry, z_f, params.npoints_focal);
 
-fig700 = figure(700); clf(fig700); grid on; hold on;
-fig800 = figure(800); clf(fig800); grid on; hold on;
-fig900 = figure(900); clf(fig900); grid on; hold on;
+fig700 = figure(700, 'Visible', figure_visibility); clf(fig700); grid on; hold on;
+fig800 = figure(800, 'Visible', figure_visibility); clf(fig800); grid on; hold on;
+fig900 = figure(900, 'Visible', figure_visibility); clf(fig900); grid on; hold on;
 
 for iptc = 1:numel(geometry)
     if preim(iptc).n == 0
@@ -74,21 +75,21 @@ for iptc = 1:numel(geometry)
     end
     rhof = preim(iptc).rho';
 
-    figure(fig700);
+    figure(fig700, 'Visible', figure_visibility);
     plot(rhof, real(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
-    figure(fig800);
+    figure(fig800, 'Visible', figure_visibility);
     plot(rhof, imag(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
-    figure(fig900);
+    figure(fig900, 'Visible', figure_visibility);
     plot(rhof, abs(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
 end
 
-figure(fig700);
+figure(fig700, 'Visible', figure_visibility);
 xlabel('x');
 title('Parte Real de la solucion de Helmholtz sobre la linea z = z_f');
-figure(fig800);
+figure(fig800, 'Visible', figure_visibility);
 xlabel('x');
 title('Parte imaginaria de la solucion de Helmholtz sobre la linea z = z_f');
-figure(fig900);
+figure(fig900, 'Visible', figure_visibility);
 xlabel('x');
 title('Valor absoluto de la solucion de Helmholtz sobre la linea z = z_f');
 
@@ -156,7 +157,7 @@ legend(ax_ellipse, [ellipse_handle, points_handle], ...
        'Location', 'best');
 save_figure(fig_ellipse, output_dir, 'solution_2d_quarter_ellipse');
 
-fig_surface = figure();
+fig_surface = figure('Visible', figure_visibility);
 ax = axes('Parent', fig_surface);
 view(ax, 3);
 axis(ax, 'equal');
@@ -180,7 +181,7 @@ end
 function [fig, ax] = solution_2d_figure(rho_data, z_data, sol_data, ...
                                         global_clim, plot_title)
 %SOLUTION_2D_FIGURE Crea la misma vista 2D para ambas figuras guardadas.
-    fig = figure();
+    fig = figure('Visible', get(0, 'DefaultFigureVisible'));
     ax = axes('Parent', fig);
     hold(ax, 'on');
     for iptc = 1:numel(rho_data)

@@ -5,11 +5,11 @@ function pennes_results = mainPennesODE(varargin)
 % Programa para resolver la ecuacion de Pennes en un tejido de 3 capas.
 %
 % rho_d(x,y,z) c_d(x,y,z) (dT/dt) - k_d(x,y,z) Delta T = Q_e(x,y,z,t)
-% (x,y,z) en Omega, t en [0,t_f]
+% (x,y,z) en Omega, x,y,z in [0,t_f]
 % Q_e(x,y,z,t) = Q(x,y,z) I_s(t)
 % Q(x,y,z) = mu_d(x,y,z) |u(x,y,z)|^2 / (rho_d(x,y,z) c_d(x,y,z))
 %
-% Condicion inicial: T(x,y,z,0) = T_b
+% Condicion inicial: T = T_b, t = 0.
 % Frontera Dirichlet: T = T_b en Abajo, Derecha, Arriba.
 %
 % -------------------------------------------------------------------------
@@ -91,11 +91,11 @@ function pennes_results = mainPennesODE(varargin)
 %                Por defecto: [] (no se evaluan puntos extra).
 %
 %   last_max_helm  : (double, vector)
-%                Vector de resultados del ultimo maximo local de Helmholtz.
-%                La primera componente (last_max_helm(1)) es la coordenada z
-%                donde la presion alcanza su maximo en el eje. La funcion
-%                evalua la temperatura de Pennes en el punto (0, z) en
-%                t = tstop.
+%                Vector con el maximo global del perfil de Helmholtz en el
+%                eje. La primera componente es la coordenada z donde se
+%                alcanza ese maximo. El nombre del argumento se conserva
+%                por compatibilidad. La funcion evalua la temperatura de
+%                Pennes en el punto (0, z) en t = tstop.
 %                Por defecto: [] (no se evalua).
 %
 % -------------------------------------------------------------------------
@@ -108,9 +108,11 @@ function pennes_results = mainPennesODE(varargin)
 %                .tiempo              : (Nt x 1) Instantes de tiempo.
 %                .R, .a, .rl          : Parametros geometricos.
 %                .tf, .tstop, .theta  : Parametros de tiempo/rotacion.
-%                .ultimo_max_local    : (struct) Informacion del ultimo
-%                                       maximo local de T(z) y de la T en
-%                                       el z del maximo de Helmholtz.
+%                .ultimo_max_local    : (struct) Informacion del maximo
+%                                       global de T(z) en el perfil del eje
+%                                       y de la T en el z del maximo de
+%                                       Helmholtz. Nombre conservado por
+%                                       compatibilidad.
 %                .T_quarter_helmholtz : (struct) Temperaturas en los
 %                                       quarter_points (si se pasaron).
 %                .filenameQ_loaded    : Ruta del fichero Q cargado.
@@ -126,7 +128,7 @@ function pennes_results = mainPennesODE(varargin)
 %                     Pennes; ver bloque comentado en el codigo).
 %
 % -------------------------------------------------------------------------
-% EJEMPLO DE USO
+% EJEMPLOS
 % -------------------------------------------------------------------------
 %   % Usar todos los valores por defecto (pide filenameQ, tf y tstop)
 %   res = mainPennesODE();
@@ -153,7 +155,7 @@ function pennes_results = mainPennesODE(varargin)
 %   ShoenbergparaPennes_lentecurva, k_dSmoothShoenbergPto,
 %   rho_dxc_dSmoothShoenbergPto, matricesIgAbasicas3D,
 %   select_drchlt_dofs, eval_q, eval_lado_derecho, sp_eval,
-%   plot_3D_cylinder_1, ultimo_maximo_local, eval_T_en_rhoz
+%   plot_3D_cylinder_1, eval_T_en_rhoz
 %
 % -------------------------------------------------------------------------
 
@@ -289,9 +291,9 @@ fprintf('orden de las matrices=%i\n',Ndof)
 [rho_dcoef,c_dcoef,k_dcoef,knots]=ShoenbergparaPennes_lentecurva(50,3,z1,z2,z3,zmin,R,0);
 
 %
-% Calcular las matrices IgA de masa y rigidez del espacio de aproximacion multipatch
+% Calcular las matrices IgA de masa y rigidez de la ecuacion de Pennes
 fprintf('----------------------------------------------------------------\n')
-fprintf('Calculo de las matrices IgA multipatch de masa y rigidez\n')
+fprintf('Calculo de las matrices IgA multiparche de masa y rigidez\n')
 fprintf('----------------------------------------------------------------\n')
 tic
 k_dfun       = @(rho,z) k_dSmoothShoenbergPto(rho,z,3,knots,k_dcoef);
@@ -336,6 +338,7 @@ ATol = 1.0e-12;
 RTol = 1.0e-10; 
 opts = odeset('RelTol',RTol,'AbsTol',ATol,'Mass',M_0,'Jacobian',-K_0);
 
+
 t_in = 0;
 N= 100;
 step = (tf- t_in)/N;
@@ -361,6 +364,12 @@ solver_name = 'ode23t';
 
 % solver_name = 'ode23tb';
 % [tiempo,alphaI0,S]= ode23tb(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode15i';
+% [tiempo,alphaI0,S]= ode15i(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
+
+% solver_name = 'ode23s';
+% [tiempo,alphaI0,S]= ode23s(@(t, alpha_0) eval_lado_derecho(t, alpha_0, tstop, K_0, K_d, alpha_d, q),0:step:tf, alpha_0_inicial, opts);
 solver_time = toc;
 
 fprintf('Metodo de solucion %s\n',solver_name)
@@ -369,7 +378,7 @@ fprintf('Results of ODE solver\n')
 fprintf('Number of successful steps = %i\n',S(1))
 fprintf('Number of failed attemps = %i\n',S(2))
 fprintf('Number of evaluations of the right hand side F(t,y)= %i\n',S(3))
-fprintf('Number of evaluations of the Jacobian dF(t,y)/dy =%i\n',S(4))
+fprintf('Number of evaluations of the Jacobian J(t,y)= %i\n',S(4))
 fprintf('Number of LU decompositions = %i\n',S(5))
 fprintf('Number of solutions of linear systems = %i\n',S(6))
 fprintf('time to solve de ODE systems = %e\n',solver_time)
@@ -384,7 +393,7 @@ alpha(:, free_dofs) = alphaI0;
 alpha(:, drchlt_dofs) = T_b;
 
 % -------------------------------------------------------------------------
-% Ultimo maximo local del perfil T(z) en t = tstop
+% Maximo global del perfil T(z) en t = tstop
 % -------------------------------------------------------------------------
 npoints_prof = 2000;
 z_p     = linspace(0, 1, npoints_prof);
@@ -408,9 +417,9 @@ keep = [true; diff(Zcat) > tol_dedup];
 Zcat = Zcat(keep);
 Tcat = Tcat(keep);
 
-% --- (a) Ultimo maximo local (tu criterio original) ---
-idx_max = ultimo_maximo_local(Tcat);
-T_max_local = Tcat(idx_max);
+% --- (a) Maximo global del perfil muestreado en el eje ---
+% Los nombres de variables y campos se conservan por compatibilidad.
+[T_max_local, idx_max] = max(Tcat);
 Z_max_local = Zcat(idx_max);
 
 % --- (c) T en el punto del maximo de Helmholtz ---
@@ -431,9 +440,9 @@ ultimo_max_local = struct( ...
     'T_perfil',            Tcat);
 
 fprintf('\n[tstop=%.4g s]\n', tiempo(j_tstop));
-fprintf('  Ultimo max local   : T=%.4f en Z=%.4g\n', T_max_local, Z_max_local);
+fprintf('  Maximo global eje : T=%.4f en Z=%.4g\n', T_max_local, Z_max_local);
 if ~isnan(Z_last_max_helm)
-    fprintf('  En Z de last_max Helmholtz (Z=%.4g): T=%.4f\n', ...
+    fprintf('  En Z de maximo Helmholtz (Z=%.4g): T=%.4f\n', ...
             Z_last_max_helm, T_en_last_max_helm);
 end
 
@@ -476,8 +485,7 @@ if ~isempty(quarter_points)
     for k = 1:nq
         fprintf('  %-4d %-10.4g %-10.4g %-6d %-10.4f\n', ...
                 k, T_quarter_helmholtz.rho(k), T_quarter_helmholtz.z(k), ...
-                T_quarter_helmholtz.patch(k), ...
-                T_quarter_helmholtz.T(k));
+                T_quarter_helmholtz.patch(k), T_quarter_helmholtz.T(k));
     end
     
 end
@@ -566,7 +574,7 @@ if show_figure == 1
     max_value_g = 0;
 
     t_eval = 30;
-    [~,j]  = min(abs(tiempo - t_eval));
+    [~,j] = min(abs(tiempo - t_eval));
     for patch = 1:n_patch
         [Taprox, F] = sp_eval (alpha(j,space.gnum{patch}), space.sp_patch{patch}, geometry(patch), pts);
         [Rho, Z]  = deal(squeeze(F(1,:,:)), squeeze(F(2,:,:)));
