@@ -16,17 +16,17 @@ Zp1 = deal(squeeze(Fzp1(2,:,:)));
 [up2, Fzp2] = sp_eval(u(space.gnum{2}), space.sp_patch{2}, geometry(2), pts);
 Zp2 = deal(squeeze(Fzp2(2,:,:)));
 
-fig400 = figure(400, 'Visible', figure_visibility); clf(fig400); grid on; hold on;
+fig400 = activate_figure(400, figure_visibility); clf(fig400); grid on; hold on;
 plot(Zp1, real(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, real(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Parte Real de la solucion de Helmholtz sobre el eje z');
 
-fig500 = figure(500, 'Visible', figure_visibility); clf(fig500); grid on; hold on;
+fig500 = activate_figure(500, figure_visibility); clf(fig500); grid on; hold on;
 plot(Zp1, imag(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, imag(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Parte imaginaria de la solucion de Helmholtz sobre el eje z');
 
-fig600 = figure(600, 'Visible', figure_visibility); clf(fig600); grid on; hold on;
+fig600 = activate_figure(600, figure_visibility); clf(fig600); grid on; hold on;
 plot(Zp1, abs(up1), 'LineWidth', 2, 'MarkerSize', 6);
 plot(Zp2, abs(up2), 'LineWidth', 2, 'MarkerSize', 6);
 title('Valor absoluto de la solucion de Helmholtz sobre el eje z');
@@ -40,7 +40,7 @@ up = [abs(up1), abs(up2)];
 [~, ind] = max(up);
 last_max = [Z(ind), up(ind)];
 
-figure(fig600, 'Visible', figure_visibility); hold on;
+activate_figure(fig600, figure_visibility); hold on;
 plot(last_max(1), last_max(2), 'ko', 'MarkerSize', 10);
 previous = max(1, ind-10):ind-1;
 next_indices = ind+1:min(numel(up), ind+10);
@@ -58,9 +58,9 @@ z_f = Z(ind);
 fprintf('Altura del foco z_f = %e\n', z_f);
 preim = preimagen_linea_focal(geometry, z_f, params.npoints_focal);
 
-fig700 = figure(700, 'Visible', figure_visibility); clf(fig700); grid on; hold on;
-fig800 = figure(800, 'Visible', figure_visibility); clf(fig800); grid on; hold on;
-fig900 = figure(900, 'Visible', figure_visibility); clf(fig900); grid on; hold on;
+fig700 = activate_figure(700, figure_visibility); clf(fig700); grid on; hold on;
+fig800 = activate_figure(800, figure_visibility); clf(fig800); grid on; hold on;
+fig900 = activate_figure(900, figure_visibility); clf(fig900); grid on; hold on;
 
 for iptc = 1:numel(geometry)
     if preim(iptc).n == 0
@@ -75,21 +75,21 @@ for iptc = 1:numel(geometry)
     end
     rhof = preim(iptc).rho';
 
-    figure(fig700, 'Visible', figure_visibility);
+    activate_figure(fig700, figure_visibility);
     plot(rhof, real(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
-    figure(fig800, 'Visible', figure_visibility);
+    activate_figure(fig800, figure_visibility);
     plot(rhof, imag(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
-    figure(fig900, 'Visible', figure_visibility);
+    activate_figure(fig900, figure_visibility);
     plot(rhof, abs(upf), 'LineWidth', 2, 'MarkerSize', 6); grid on;
 end
 
-figure(fig700, 'Visible', figure_visibility);
+activate_figure(fig700, figure_visibility);
 xlabel('x');
 title('Parte Real de la solucion de Helmholtz sobre la linea z = z_f');
-figure(fig800, 'Visible', figure_visibility);
+activate_figure(fig800, figure_visibility);
 xlabel('x');
 title('Parte imaginaria de la solucion de Helmholtz sobre la linea z = z_f');
-figure(fig900, 'Visible', figure_visibility);
+activate_figure(fig900, figure_visibility);
 xlabel('x');
 title('Valor absoluto de la solucion de Helmholtz sobre la linea z = z_f');
 
