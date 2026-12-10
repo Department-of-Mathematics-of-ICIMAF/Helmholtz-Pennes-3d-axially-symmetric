@@ -3,3 +3,4 @@
 *.fig
 *.m~
 /local_paths.m
+logs/
