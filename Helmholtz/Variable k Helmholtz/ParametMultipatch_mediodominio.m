@@ -32,7 +32,7 @@ arc_right = nrbcirc(r,[0 0],0,alpha);
 
 arc_bottom = nrbcirc(rl,[0 zc],3*pi/2,3*pi/2+atan(a/zc));
 
-activate_figure(10, figure_visibility), clf
+activate_figure(10, figure_visibility); clf
  nrbctrlplot(line_right1), hold on
  nrbctrlplot(line_right2), hold on
  nrbctrlplot(line_right3), hold on
@@ -57,7 +57,7 @@ curve_bb = arc_bottom;
 %Patch
 Fmap_b = nrbcoons(curve_bb,curve_bt,curve_bl,curve_br);
 %geometry_b = geo_load (Fmap_b);
-activate_figure(2, figure_visibility), clf, hold on
+activate_figure(2, figure_visibility); clf, hold on
 nrbctrlplot(Fmap_b)
 % Calculos para graficar el Jacobiano del mapeo
 [ders, ders2] = nrbderiv (Fmap_b);
@@ -81,7 +81,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-activate_figure(5, figure_visibility),clf, hold on, grid on, view(2)
+activate_figure(5, figure_visibility); clf, hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')
@@ -98,7 +98,7 @@ curve_tb = arc_middle;
 Fmap_t = nrbcoons(curve_tb,curve_tt,curve_tl,curve_tr);
 %geometry_t = geo_load (Fmap_t);
 
-activate_figure(2, figure_visibility), hold on
+activate_figure(2, figure_visibility); hold on
 nrbctrlplot(Fmap_t)
 % Calculos para graficar el Jacobiano del mapeo
 [ders, ders2] = nrbderiv (Fmap_t);
@@ -122,7 +122,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-activate_figure(5, figure_visibility),hold on, grid on, view(2)
+activate_figure(5, figure_visibility); hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')
@@ -142,7 +142,7 @@ curve_rb = line_right3;
 Fmap_r = nrbcoons(curve_rb,curve_rt,curve_rl,curve_rr);
 %geometry_r = geo_load (Fmap_r);
 
-activate_figure(2, figure_visibility), hold on
+activate_figure(2, figure_visibility); hold on
 nrbctrlplot(Fmap_r)
 ax=gca;
 ax.FontSize=14;
@@ -168,7 +168,7 @@ X=reshape(F(1,:),npts,npts);
 Y=reshape(F(2,:),npts,npts);
 %figure(115), hold on, plot(X,Y,'m.-',X',Y','m.-')
 
-activate_figure(5, figure_visibility),hold on, grid on, view(2)
+activate_figure(5, figure_visibility); hold on, grid on, view(2)
 colorbar
 surf (X, Y, ZJr,'EdgeColor','none','Facecolor','interp'), axis tight, axis equal
 title('Mean ratio Jacobian')
