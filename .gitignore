@@ -2,3 +2,4 @@
 *.mat
 *.fig
 *.m~
+/local_paths.m
